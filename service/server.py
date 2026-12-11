@@ -1,5 +1,6 @@
 """Minimal BLOOMIN8 pull server for a LAN-only hardware smoke test."""
 import hashlib
+import os
 import secrets
 from http.cookies import SimpleCookie
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -14,7 +15,6 @@ ORIGIN = os.environ.get('EINK_UI_ORIGIN', '').rstrip('/')
 
 import hmac
 import json
-import os
 import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

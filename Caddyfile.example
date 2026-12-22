@@ -1,0 +1,21 @@
+# Adapt the hostname, upstream addresses and local privacy page before using.
+# Keep the entire /api/extensions/... path, including the module id.
+household.example.org {
+	handle /datenschutz {
+		root * /var/www/yuvomi
+		rewrite * /datenschutz.html
+		file_server
+	}
+
+	@bloomin8 path /api/extensions/yuvomi-bloomin8/settings /api/extensions/yuvomi-bloomin8/preview /api/extensions/yuvomi-bloomin8/display
+	handle @bloomin8 {
+		request_body {
+			max_size 8KB
+		}
+		reverse_proxy synology.internal:8088
+	}
+
+	handle {
+		reverse_proxy synology.internal:3085
+	}
+}

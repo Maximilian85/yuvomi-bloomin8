@@ -1,109 +1,486 @@
-import {rendererSettings} from './renderer-settings.js';
-import {dailyWords,wordPicture} from './learning.js';
-const BACKEND='/api/extensions/yuvomi-bloomin8';
-const KEY='yuvomi-bloomin8-designer-v2';
-const defaults={mode:'dashboard',template:'family',fontScale:'normal',contrast:'high',photoPlacement:'right',photoFit:'cover',photoInterval:'every-pull',rotationMinutes:60,showCalendar:true,showClock:true,showNotes:true,showWeather:false,showTimetable:false,intervalMinutes:30,nightStart:21,nightEnd:6,imageQuality:90,orientation:'portrait',spacing:'normal',calendarView:'day',calendarLimit:5,showAllDay:true,showBirthdays:true,showTasks:false,showClothing:false,showPhotoCaption:false,photoGrayscale:true,weatherDays:1,showFeelsLike:false,showBattery:true,showLastPull:true,showNextPull:true,nightEnabled:true,showDivider:true,photoOpacity:100,theme:'paper',showPhoto:false,calendarFontScale:'normal',showDailyMotif:false,motifCategory:'mixed',motifSeed:1,kidsLabels:true,kidsRoutine:true,showLearning:false,learningTopic:'mixed',learningLanguage:'both',learningCount:1,learningInterval:'daily',learningSize:'normal',widgetOrder:['calendar','photo','weather','birthdays','tasks','clothing','timetable','notes','motif','learning'],widgetSizes:{},widgetHeights:{}};
-const choices={mode:[['dashboard','Dashboard'],['photo','Immich-Foto'],['alternate','Automatischer Wechsel']],template:[['family','Familienübersicht'],['minimal','Minimal'],['photo-focus','Foto im Fokus']],fontScale:[['normal','Normal'],['large','Groß'],['extra-large','Sehr groß']],contrast:[['high','Hoher Kontrast'],['soft','Sanfter Kontrast']],photoPlacement:[['right','Rechts'],['bottom','Unten'],['background','Hintergrund']],photoFit:[['cover','Füllend zuschneiden'],['contain','Ganzes Bild']],photoInterval:[['every-pull','Bei jedem Abruf'],['hourly','Stündlich'],['daily','Täglich']]};
-Object.assign(choices,{orientation:[['portrait','Hochformat'],['landscape','Querformat']],spacing:[['compact','Kompakt'],['normal','Normal'],['relaxed','Großzügig']],calendarView:[['day','Tagesansicht'],['week','Wochenansicht']]});
-choices.calendarFontScale=[['compact','Kompakt'],['normal','Normal'],['large','Groß']];
-choices.motifCategory=[['mixed','Gemischt'],['animals','Tiere'],['vehicles','Fahrzeuge'],['fantasy','Fantasie']];
-choices.template.push(['kids','Kinder-Dashboard']);
-choices.theme=[['paper','Papier'],['ocean','Ozean'],['forest','Wald'],['sunny','Sonnenschein'],['berry','Beeren'],['kids','Kinderwelt mit Piktogrammen'],['mono','Schwarzweiß']];
-Object.assign(choices,{learningTopic:[['mixed','Gemischt'],['animals','Tiere'],['vehicles','Fahrzeuge'],['food','Lebensmittel'],['colors','Farben'],['nature','Natur'],['fantasy','Fantasie'],['clothes','Kleidung'],['home','Alltag']],learningLanguage:[['both','Deutsch und Englisch'],['english','Nur Englisch']],learningInterval:[['daily','Täglich'],['weekly','Wöchentlich']],learningSize:[['normal','Normal'],['large','Groß']]});
-const labels={showLearning:'Englisch entdecken',learningTopic:'Themenwelt',learningLanguage:'Sprache',learningCount:'Wörter pro Wechsel',learningInterval:'Wechsel',learningSize:'Schrift und Bild',kidsLabels:'Text unter Symbolen anzeigen',kidsRoutine:'Tagesablauf anzeigen',showPhoto:'Immich-Foto im Dashboard anzeigen',calendarFontScale:'Kalender-Schriftgröße',showDailyMotif:'Motiv des Tages anzeigen',motifCategory:'Motivwelt',motifSeed:'Motivfolge',theme:'Design-Thema',mode:'Anzeigemodus',template:'Layoutvorlage',fontScale:'Schriftgröße',contrast:'Kontrast',photoPlacement:'Fotoposition',photoFit:'Fotozuschnitt',photoInterval:'Zufallsbild wechseln',rotationMinutes:'Wechselintervall (Minuten)',showCalendar:'Kalender',showClock:'Datum und Uhrzeit',showNotes:'Familiennotizen',showWeather:'Wetter (noch nicht angebunden)',showTimetable:'Stundenplan (noch nicht angebunden)',intervalMinutes:'Pull-Intervall (Minuten)',nightStart:'Nachtpause ab (Stunde)',nightEnd:'Nachtpause bis (Stunde)',imageQuality:'JPEG-Qualität',orientation:'Ausrichtung',spacing:'Abstände',calendarView:'Kalenderansicht',calendarLimit:'Maximale Termine',showAllDay:'Ganztagstermine',showBirthdays:'Geburtstage',showTasks:'Aufgaben (geplant)',showClothing:'Kleidungsempfehlung (geplant)',showPhotoCaption:'Fotobeschriftung',photoGrayscale:'Graustufenoptimierung',weatherDays:'Vorhersagetage',showFeelsLike:'Gefühlte Temperatur',showBattery:'Akkustand (geplant)',showLastPull:'Letzter Abruf (geplant)',showNextPull:'Nächster Abruf (geplant)',nightEnabled:'Nachtpause aktivieren',showDivider:'Trennlinien',photoOpacity:'Foto-Deckkraft (%)'};
-function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
-function read(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')};}catch{return {...defaults};}}
-function field(key,state){const wrap=el('label','b8-field'),name=el('span','',labels[key]);let input;if(choices[key]){input=el('select','b8-input');for(const [value,label] of choices[key]){const o=el('option','',label);o.value=value;input.append(o);}input.value=state[key];}else{input=el('input','b8-input');if(typeof defaults[key]==='boolean'){input.type='checkbox';input.checked=!!state[key];wrap.classList.add('b8-check');}else{input.type='number';input.min=key.startsWith('night')?'0':'1';input.max=key.startsWith('night')?'23':key==='learningCount'?'3':key==='calendarLimit'?'5':key==='imageQuality'?'95':key==='photoOpacity'?'100':key==='weatherDays'?'7':'1440';if(key==='imageQuality')input.min='50';input.value=state[key];}}input.name=key;if(typeof defaults[key]==='boolean')wrap.append(input,name);else wrap.append(name,input);return wrap;}
-function section(title,description,keys,state){const s=el('section','b8-panel');s.append(el('h3','',title),el('p','b8-muted',description));const grid=el('div','b8-fields');for(const key of keys)grid.append(field(key,state));s.append(grid);return s;}
-const PICTOGRAMS={calendar:'📅',photo:'🖼️',weather:'☀️',birthdays:'🎂',tasks:'✅',clothing:'🧥',timetable:'🎒',notes:'📝',motif:'⭐'};
-const ROUTINE=[['🌅','Aufstehen'],['🪥','Zähne putzen'],['🥣','Frühstück'],['🎒','Schule / Kita'],['🍎','Pause'],['🏡','Nach Hause'],['🛁','Baden'],['🌙','Schlafen']];
-const MOTIFS={animals:[['🦊','Fuchs'],['🐘','Elefant'],['🐼','Panda'],['🐢','Schildkröte'],['🐰','Hase'],['🐻','Bär'],['🦁','Löwe'],['🐯','Tiger'],['🐨','Koala'],['🐸','Frosch'],['🐧','Pinguin'],['🦉','Eule'],['🦋','Schmetterling'],['🐬','Delfin'],['🦒','Giraffe'],['🦓','Zebra'],['🦔','Igel'],['🐙','Krake'],['🐝','Biene'],['🐞','Marienkäfer']],vehicles:[['🚜','Traktor'],['🚧','Baustelle'],['🚒','Feuerwehr'],['🚂','Lokomotive'],['🚑','Rettungswagen'],['🚁','Hubschrauber'],['🚀','Rakete'],['🚲','Fahrrad'],['🚢','Schiff'],['🚜','Bauernhoftraktor'],['🚚','Lastwagen'],['✈️','Flugzeug']],fantasy:[['🦄','Einhorn'],['🐉','Drache'],['🧚','Fee'],['🏰','Schloss'],['🧜','Meerjungfrau'],['🧙','Zauberer'],['🌈','Regenbogen'],['🪐','Planet'],['👑','Krone'],['⭐','Stern'],['🍄','Zauberpilz'],['🦕','Dinosaurier']]};
-function motifForDay(s,date=new Date()){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date);const n=t=>Number(p.find(x=>x.type===t).value);const day=Math.floor(Date.UTC(n('year'),n('month')-1,n('day'))/86400000);const list=s.motifCategory==='mixed'?Object.values(MOTIFS).flat():MOTIFS[s.motifCategory]||MOTIFS.animals;const seed=Number.isFinite(Number(s.motifSeed))?Math.trunc(Number(s.motifSeed)):1;return list[((day+seed)%list.length+list.length)%list.length];}
-function preview(node,s){node.replaceChildren();const frame=el('div','b8-frame '+s.template+' '+s.fontScale+' '+s.contrast+' photo-'+(s.showPhoto?s.photoPlacement:'right')+' b8-theme-'+s.theme);if(s.orientation==='landscape')frame.classList.add('landscape');frame.classList.add('spacing-'+s.spacing);if(s.showClock)frame.append(el('div','b8-date',new Intl.DateTimeFormat('de-DE',{weekday:'long',day:'numeric',month:'long'}).format(new Date())));if(s.mode==='photo'){frame.append(el('div','b8-photo b8-full','Immich-Zufallsfoto · Platzhalter'));}else{const grid=el('div','b8-grid');if(s.showCalendar){const cal=el('div','b8-tile b8-calendar b8-calendar-'+s.calendarFontScale);cal.dataset.widget='calendar';cal.append(el('strong','','Familienkalender'));for(const line of (s.calendarView==='week'?['Mo · Schule / Arbeit','Di · Termin','Mi · Familienzeit']:['08:00 · Schule / Arbeit','14:30 · Termin','17:00 · Familienzeit']).slice(0,Math.max(1,s.calendarLimit)))cal.append(el('small','',line));grid.append(cal);}if(s.showPhoto&&s.photoPlacement!=='background')grid.append(el('div','b8-photo','Immich-Foto · Vorschau'));if(s.showWeather)grid.append(el('div','b8-tile','Wetter · Noch nicht angebunden'));if(s.showTimetable)grid.append(el('div','b8-tile','Stundenplan · Noch nicht angebunden'));if(s.showBirthdays)grid.append(el('div','b8-tile','Geburtstage · Vorschau'));if(s.showTasks)grid.append(el('div','b8-tile','Aufgaben · Geplant'));if(s.showClothing)grid.append(el('div','b8-tile','Kleidung · Geplant'));if(s.showNotes)grid.append(el('div','b8-tile b8-wide','Familiennotizen · Gemeinsam den Tag planen'));if(s.showLearning){const tile=el('div','b8-tile b8-learning b8-learning-'+s.learningSize);tile.dataset.widget='learning';tile.append(el('strong','','Englisch entdecken'));const words=el('div','b8-word-list');for(const w of dailyWords(s)){const item=el('div','b8-word');item.append(wordPicture(w));if(s.learningLanguage!=='english')item.append(el('span','',w[1]));item.append(el('b','',w[2]));words.append(item);}tile.append(words);grid.append(tile);}if(s.showDailyMotif){const motif=motifForDay(s);grid.append(el('div','b8-tile b8-wide b8-daily','Motiv des Tages · '+motif[0]+' '+motif[1]));}if(s.theme==='kids'){for(const tile of grid.children){const heading=tile.querySelector('strong');if(heading){const icons={'Familienkalender':'📅 ','Familiennotizen':'📝 '};heading.textContent=(icons[heading.textContent]||'⭐ ')+heading.textContent;}}}const order=Array.isArray(s.widgetOrder)?s.widgetOrder:[];const current=[...grid.children];current.forEach(tile=>{if(tile.dataset.widget)return;const content=tile.textContent;const matches={"calendar":"Familienkalender","photo":"Immich-Foto","weather":"Wetter","timetable":"Stundenplan","birthdays":"Geburtstage","tasks":"Aufgaben","clothing":"Kleidung","notes":"Familiennotizen","motif":"Motiv des Tages"};tile.dataset.widget=Object.keys(matches).find(key=>content.includes(matches[key]))||'other';});for(const key of order){const tile=current.find(t=>t.dataset.widget===key);if(tile){if((s.widgetSizes||{})[key]==='wide'||(key==='calendar'&&!(s.widgetSizes||{})[key]))tile.classList.add('b8-wide');tile.classList.toggle('b8-wide',s.widgetSizes[key]==='wide'||(!s.widgetSizes[key]&&['calendar','notes','motif','learning'].includes(key)));tile.classList.toggle('b8-medium',s.widgetSizes[key]==='medium');tile.classList.toggle('b8-tall',s.widgetHeights?.[key]==='tall');grid.append(tile);}}if(s.template==='kids'){for(const tile of grid.children){const key=tile.dataset.widget;if(key==='learning')continue;if(key==='motif'){const m=motifForDay(s);tile.replaceChildren(el('span','b8-kids-icon',m[0]));if(s.kidsLabels)tile.append(el('span','',m[1]));}else{tile.prepend(el('span','b8-kids-icon',PICTOGRAMS[key]||'⭐'));if(!s.kidsLabels){for(const child of [...tile.childNodes])if(child.nodeType===3||child.tagName==='STRONG')child.remove();}}}if(s.kidsRoutine){const routine=el('div','b8-routine b8-wide');routine.setAttribute('aria-label','Beispiel-Tagesablauf');for(const [icon,label] of ROUTINE){const item=el('div');item.append(el('span','b8-kids-icon',icon));if(s.kidsLabels)item.append(el('small','',label));routine.append(item);}grid.append(routine);}}frame.append(grid);}frame.append(el('small','','BLOOMIN8 · Entwurfsvorschau'));node.append(frame);}
-const styles='.b8-studio *{box-sizing:border-box}.b8-studio{color:inherit}.b8-studio h2{margin:0}.b8-muted{opacity:.7;font-size:.9em;line-height:1.5}.b8-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.b8-tab,.b8-button{border:1px solid #91a9ad;border-radius:9px;padding:10px 14px;background:transparent;color:inherit;cursor:pointer}.b8-tab[aria-selected=true],.b8-primary{background:#284c56;color:white;border-color:#284c56}.b8-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.8fr);gap:18px}.b8-panel{padding:16px;border:1px solid #b9c8ca;border-radius:12px;margin-bottom:12px}.b8-panel h3{margin:0 0 5px}.b8-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px}.b8-field{display:flex;flex-direction:column;gap:5px}.b8-check{flex-direction:row;align-items:center}.b8-input{padding:9px;min-height:38px;border:1px solid #9aafb3;border-radius:8px;background:var(--surface,#fff);color:inherit;width:100%}.b8-check .b8-input{min-height:18px;width:18px}.b8-preview{position:sticky;top:12px}.b8-frame{aspect-ratio:3/4;max-height:540px;background:#fafaf7;color:#18262c;border:9px solid #263235;border-radius:13px;padding:15px;display:flex;flex-direction:column;gap:10px;overflow:hidden}.b8-frame.soft{color:#506068}.b8-frame.large{font-size:1.13em}.b8-frame.extra-large{font-size:1.25em}.b8-date{font-size:1.3em;font-weight:800;border-bottom:2px solid currentColor;padding-bottom:8px}.b8-grid{display:grid;grid-template-columns:1.4fr 1fr;grid-template-rows:1fr auto;gap:8px;flex:1;min-height:0}.b8-tile{background:white;border:1px solid #c2caca;border-radius:7px;padding:9px;overflow:hidden}.b8-tile strong,.b8-tile small{display:block;margin-bottom:8px}.b8-photo{background:repeating-linear-gradient(135deg,#d8dfdc,#d8dfdc 14px,#eef0ee 14px,#eef0ee 28px);display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:.82em;border-radius:7px}.b8-full{flex:1}.b8-wide{grid-column:1/-1}.b8-frame.minimal .b8-grid,.b8-frame.photo-bottom .b8-grid{grid-template-columns:1fr}.b8-frame.photo-focus .b8-grid{grid-template-columns:1fr 1.6fr}.b8-frame.photo-background .b8-grid{background:#e5eae7}.b8-frame.photo-background .b8-photo{display:none}.b8-actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.b8-status{min-height:22px;font-size:.9em}@media(max-width:740px){.b8-columns{grid-template-columns:1fr}.b8-preview{position:static;order:-1}.b8-frame{max-width:360px;margin:auto}}';
-const layoutStyles='.b8-studio .b8-frame{width:100%;max-width:405px;max-height:none;margin:auto;aspect-ratio:3/4}.b8-studio .b8-frame.landscape{width:100%;max-width:720px;max-height:none;aspect-ratio:4/3}.b8-landscape-studio .b8-columns{grid-template-columns:minmax(220px,1fr) minmax(0,1.8fr)}.b8-frame .b8-grid{grid-template-rows:none;grid-auto-rows:minmax(45px,auto);overflow:hidden;align-content:start}.b8-frame.landscape:not(.minimal) .b8-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.b8-frame.landscape .b8-medium{grid-column:span 2}.b8-frame .b8-tall{min-height:140px}.b8-frame .b8-grid.b8-fit-small{font-size:.85em;gap:4px}.b8-frame .b8-grid.b8-fit-tiny{font-size:.72em;gap:3px}.b8-frame .b8-fit-tiny .b8-tile{padding:4px;min-height:0}.b8-frame .b8-fit-tiny .b8-calendar{min-height:0}.b8-frame [draggable=true]{cursor:grab}@media(max-width:850px){.b8-landscape-studio .b8-columns{grid-template-columns:1fr}.b8-landscape-studio .b8-preview{position:static;order:-1}}';
-const extraStyles='.b8-frame.landscape{aspect-ratio:4/3;max-height:420px}.b8-frame.spacing-compact{gap:4px;padding:8px}.b8-frame.spacing-relaxed{gap:17px;padding:22px}.b8-frame.spacing-compact .b8-grid{gap:4px}.b8-frame.spacing-relaxed .b8-grid{gap:14px}';
-function widgetEditor(state,refresh){
- const panel=el('section','b8-panel');panel.append(el('h3','','Widget-Anordnung'),el('p','b8-muted','Widgets nach oben oder unten verschieben und ihre Breite auswählen.'));
- const list=el('div');const labels={calendar:'📅 Kalender',photo:'🖼️ Foto',weather:'☀️ Wetter',birthdays:'🎂 Geburtstage',tasks:'✅ Aufgaben',clothing:'🧥 Kleidung',timetable:'🎒 Stundenplan',notes:'📝 Notizen',motif:'🦄 Motiv des Tages',learning:'🇬🇧 Englisch entdecken'};
- function paint(){list.replaceChildren();state.widgetOrder.forEach((key,index)=>{
-  const row=el('div','b8-widgetrow');row.append(el('span','',labels[key]));
-  for(const [symbol,offset] of [['↑',-1],['↓',1]]){const btn=el('button','',symbol);btn.type='button';btn.disabled=index+offset<0||index+offset>=state.widgetOrder.length;btn.setAttribute('aria-label',labels[key]+' '+(offset<0?'nach oben':'nach unten'));btn.addEventListener('click',()=>{const j=index+offset;[state.widgetOrder[index],state.widgetOrder[j]]=[state.widgetOrder[j],state.widgetOrder[index]];paint();refresh();});row.append(btn);}
-  const size=el('select','b8-input');size.setAttribute('aria-label','Breite '+labels[key]);for(const [value,label] of [['normal','Schmal'],['medium','Mittel'],['wide','Breit']]){const opt=el('option','',label);opt.value=value;size.append(opt);}size.value=state.widgetSizes[key]||(['calendar','notes','motif'].includes(key)?'wide':'normal');size.addEventListener('change',()=>{state.widgetSizes[key]=size.value;refresh();});row.append(size);list.append(row);
- });}
- panel.append(list);paint();return panel;
-}
-const calendarStyles='.b8-frame .b8-calendar{min-width:0;display:flex;flex-direction:column;gap:5px;min-height:110px;overflow:visible}.b8-frame .b8-calendar strong{font-size:1em}.b8-frame .b8-calendar small{font-size:.83em;line-height:1.35;white-space:normal;overflow-wrap:anywhere;margin:0}.b8-frame .b8-calendar-compact small{font-size:.72em}.b8-frame .b8-calendar-large small{font-size:1em}.b8-frame .b8-calendar.b8-wide{grid-column:1/-1}.b8-frame .b8-grid{grid-auto-rows:minmax(65px,auto);align-content:start;overflow:auto}.b8-frame .b8-tile{min-width:0;overflow-wrap:anywhere}.b8-frame .b8-calendar{height:auto}.b8-frame.large .b8-calendar small,.b8-frame.extra-large .b8-calendar small{line-height:1.35}';
-const guidedStyles='.b8-studio .b8-daily{font-size:1.35em;min-height:90px;text-align:center;display:grid;place-items:center}.b8-frame.kids .b8-tile{min-height:85px}.b8-frame.kids .b8-daily{font-size:1.7em}.b8-studio .b8-template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.b8-studio .b8-template-card{padding:15px;border:2px solid #91a9ad;border-radius:12px;background:transparent;color:inherit;text-align:left;cursor:pointer;display:grid;gap:5px}.b8-studio .b8-template-card[aria-pressed=true]{border-color:#2784a2;background:rgba(70,145,170,.13)}.b8-studio .b8-template-card span{font-size:1.8rem}.b8-studio .b8-widget-selected{outline:3px solid #248bb1;outline-offset:-3px}.b8-studio .b8-preview .b8-tile{cursor:pointer}.b8-studio .b8-nav button{min-height:42px}';
-const themeStyles='.b8-studio .b8-input{background:#fff!important;color:#172b33!important;color-scheme:light!important;border-color:#829ba2!important}.b8-studio .b8-input option{background:#fff!important;color:#172b33!important}.b8-studio .b8-input:focus-visible{outline:3px solid #4a91bc;outline-offset:2px}.b8-frame.b8-theme-ocean{background:#e7f3fa;color:#123b60}.b8-frame.b8-theme-forest{background:#e7f2e5;color:#214c32}.b8-frame.b8-theme-sunny{background:#fff2cf;color:#704408}.b8-frame.b8-theme-berry{background:#f5e5f5;color:#542a63}.b8-frame.b8-theme-kids{background:#fff0d6;color:#493c2a}.b8-frame.b8-theme-kids .b8-tile{border:2px solid #e4b264;background:#fffaf0}.b8-frame.b8-theme-mono{background:white;color:black;filter:grayscale(1)}.b8-widgetrow{display:flex;align-items:center;gap:8px;margin:6px 0;padding:7px;border:1px solid #9baeb1;border-radius:8px}.b8-widgetrow span{flex:1}.b8-widgetrow button{border:1px solid #829ba2;border-radius:6px;background:transparent;color:inherit;padding:5px 9px;cursor:pointer}.b8-widgetrow button:disabled{opacity:.3}.b8-widgetrow select{max-width:105px}';
-export function mountDesigner(container){
- const state=read(),root=el('div','b8-studio'),style=el('style');
- style.textContent=styles+extraStyles+themeStyles+guidedStyles+calendarStyles+'.b8-kids-icon{display:block;font-size:2em;line-height:1.2;text-align:center}.b8-routine{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;text-align:center}.b8-routine small{font-size:.65em}.b8-frame.kids .b8-daily .b8-kids-icon{font-size:2.4em}';
- style.textContent+=layoutStyles+'.b8-word-list{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.b8-word{flex:1;min-width:65px;display:grid;justify-items:center;gap:3px;text-align:center}.b8-word b{font-size:1.2em;color:inherit}.b8-word-picture{font-size:2.4em;line-height:1.2;width:1.5em;height:1.2em;object-fit:contain}.b8-learning-large .b8-word{font-size:1.2em}';
- state.widgetOrder=Array.isArray(state.widgetOrder)?[...new Set(state.widgetOrder.filter(k=>defaults.widgetOrder.includes(k)))]:[...defaults.widgetOrder];
- for(const key of defaults.widgetOrder)if(!state.widgetOrder.includes(key))state.widgetOrder.push(key);
- state.widgetSizes={...state.widgetSizes};state.widgetHeights={...state.widgetHeights};root.append(style);
- root.append(el('h2','','BLOOMIN8 Studio'),el('p','b8-muted','Vorlage wählen → Design anpassen → Widgets gestalten → Vorschau prüfen'));
- const tabs=el('nav','b8-tabs'),columns=el('div','b8-columns'),fields=el('div'),side=el('aside','b8-preview'),visual=el('div');
- side.append(el('h3','','Dein Bildschirm'),visual,el('p','b8-muted','Beispieldaten · Noch keine Übertragung an den Rahmen'));
- columns.append(fields,side);
- const actions=el('div','b8-actions'),save=el('button','b8-button b8-primary','Entwurf speichern'),reset=el('button','b8-button','Zurücksetzen'),status=el('p','b8-status');
- save.type=reset.type='button';status.setAttribute('role','status');actions.append(save,reset);root.append(tabs,columns,actions,status);
- let active='template',selected='calendar',dragged=null;
- const connection=el('p','b8-muted','Backend nicht geprüft');const sync=el('button','b8-button','Rahmen-Einstellungen laden');const publish=el('button','b8-button','Unterstützte Einstellungen übertragen');const live=el('button','b8-button','Gerätebild laden');const image=el('img');image.style.cssText='max-width:100%;height:auto';image.alt='Gerendertes Gerätebild';let csrf='';publish.disabled=true;for(const b of [sync,publish,live])b.type='button';root.append(connection,sync,publish,live,image);
- async function request(path,options={}){const r=await fetch(BACKEND+path,{credentials:'same-origin',cache:'no-store',...options});if(!r.ok)throw Error('HTTP '+r.status);return r;}
- sync.onclick=async()=>{try{const data=await (await request('/settings')).json();csrf=data.csrf;Object.assign(state,data.settings);publish.disabled=!data.writable;show(active);connection.textContent='Server-Einstellungen geladen';}catch(e){connection.textContent='Backend nicht verfügbar: '+e.message;}};
- publish.onclick=async()=>{publish.disabled=true;try{await request('/settings',{method:'PUT',headers:{'Content-Type':'application/json','X-B8-CSRF':csrf},body:JSON.stringify(rendererSettings(state))});connection.textContent='Server-Einstellungen gespeichert. Wirksam beim nächsten Bildabruf.';}catch(e){connection.textContent='Übertragung fehlgeschlagen: '+e.message;}finally{publish.disabled=false;}};
- live.onclick=async()=>{try{await request('/preview');image.src=BACKEND+'/preview?t='+Date.now();connection.textContent='Gerätebild angefordert';}catch(e){connection.textContent='Vorschau fehlgeschlagen: '+e.message;}};
- function update(){root.classList.toggle('b8-landscape-studio',state.orientation==='landscape');preview(visual,state);bindTiles();const grid=visual.querySelector('.b8-grid');if(grid){grid.classList.remove('b8-fit-small','b8-fit-tiny');if(grid.scrollHeight>grid.clientHeight+2)grid.classList.add('b8-fit-small');if(grid.scrollHeight>grid.clientHeight+2)grid.classList.add('b8-fit-tiny');if(grid.scrollHeight>grid.clientHeight+2)visual.append(el('p','b8-muted','Nicht alle Widgets passen auf den Bildschirm. Bitte Inhalte reduzieren oder Größen ändern.'));}status.textContent='Vorschau geändert – noch nicht gespeichert.';}
- function bindTiles(){for(const tile of visual.querySelectorAll('.b8-tile,.b8-photo')){const id=tile.dataset.widget;if(!id||id==='other')continue;tile.draggable=true;tile.addEventListener('dragstart',e=>{dragged=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';});tile.addEventListener('dragend',()=>{dragged=null;});tile.addEventListener('dragover',e=>{if(dragged&&dragged!==id){e.preventDefault();e.dataTransfer.dropEffect='move';}});tile.addEventListener('drop',e=>{e.preventDefault();if(!dragged||dragged===id)return;const from=state.widgetOrder.indexOf(dragged),to=state.widgetOrder.indexOf(id);if(from<0||to<0)return;state.widgetOrder.splice(from,1);state.widgetOrder.splice(to,0,dragged);selected=dragged;dragged=null;show('widgets');});tile.classList.toggle('b8-widget-selected',selected===id);tile.setAttribute('role','button');tile.setAttribute('tabindex','0');tile.setAttribute('aria-label',id+' bearbeiten');const open=()=>{selected=id;show('widgets');};tile.addEventListener('click',open);tile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});}}
- function collect(){for(const input of fields.querySelectorAll('[name]')){const key=input.name;if(!(key in defaults))continue;state[key]=typeof defaults[key]==='boolean'?input.checked:typeof defaults[key]==='number'?Number(input.value):input.value;}update();}
- function selectedEditor(){
-  const map={calendar:['calendarView','calendarLimit','calendarFontScale','showAllDay'],photo:['showPhoto','photoPlacement','photoFit','photoInterval','showPhotoCaption'],weather:['weatherDays','showFeelsLike'],motif:['showDailyMotif','motifCategory','motifSeed'],learning:['showLearning','learningTopic','learningLanguage','learningCount','learningInterval','learningSize']};
-  const labels={calendar:'📅 Kalender',photo:'🖼️ Foto',weather:'☀️ Wetter',birthdays:'🎂 Geburtstage',tasks:'✅ Aufgaben',clothing:'🧥 Kleidung',timetable:'🎒 Stundenplan',notes:'📝 Notizen',motif:'🦄 Motiv des Tages',learning:'🇬🇧 Englisch entdecken'};
-  const panel=el('section','b8-panel');panel.append(el('h3','',labels[selected]||'Widget'),el('p','b8-muted','Dieses Widget ist rechts in der Vorschau ausgewählt.'));
-  const size=el('label','b8-field');size.append(el('span','','Widget-Breite'));
-  const select=el('select','b8-input');for(const [v,label] of [['normal','Schmal'],['medium','Mittel (Querformat)'],['wide','Volle Breite']]){const opt=el('option','',label);opt.value=v;select.append(opt);}select.value=state.widgetSizes[selected]||(['calendar','notes','motif','learning'].includes(selected)?'wide':'normal');
-  select.addEventListener('change',()=>{state.widgetSizes[selected]=select.value;update();});size.append(select);panel.append(size);const height=el('label','b8-field');height.append(el('span','','Widget-Höhe'));const hs=el('select','b8-input');for(const [v,label] of [['normal','Normal'],['tall','Hoch']]){const o=el('option','',label);o.value=v;hs.append(o);}hs.value=state.widgetHeights[selected]||'normal';hs.addEventListener('change',()=>{state.widgetHeights[selected]=hs.value;update();});height.append(hs);panel.append(height);
-  if(map[selected])panel.append(section('Widget-Optionen','',map[selected],state));
-  const index=state.widgetOrder.indexOf(selected),buttons=el('div','b8-actions');
-  for(const [label,offset] of [['↑ Nach oben',-1],['↓ Nach unten',1]]){const b=el('button','b8-button',label);b.type='button';b.disabled=index+offset<0||index+offset>=state.widgetOrder.length;b.addEventListener('click',()=>{const j=index+offset;[state.widgetOrder[index],state.widgetOrder[j]]=[state.widgetOrder[j],state.widgetOrder[index]];update();show('widgets');});buttons.append(b);}
-  panel.append(buttons);return panel;
- }
- function applyTemplate(id){state.template=id;state.theme='paper';state.calendarFontScale='normal';state.mode='dashboard';state.showPhoto=id==='photo-focus';state.showDailyMotif=id==='kids';state.showLearning=id==='kids';state.showCalendar=id!=='photo-focus';state.showNotes=id==='family';state.showTasks=id==='kids';state.showBirthdays=id==='family'||id==='kids';state.showWeather=false;state.showTimetable=false;state.showClothing=false;state.widgetHeights={};state.widgetSizes={...state.widgetSizes,calendar:'wide',motif:'wide',photo:id==='photo-focus'?'wide':'normal'};if(id==='kids'){state.theme='kids';state.calendarFontScale='large';}if(id==='minimal'){state.showClock=true;state.calendarFontScale='large';}if(id==='photo-focus')state.mode='photo';}
- function show(page){
-  active=page;tabs.replaceChildren();
-  for(const [id,title] of [['template','1 · Vorlage'],['design','2 · Design'],['widgets','3 · Gestalten'],['preview','4 · Vorschau'],['device','⚙ Rahmen']]){
-   const b=el('button','b8-tab',title);b.type='button';b.setAttribute('aria-selected',String(active===id));b.addEventListener('click',()=>{collect();show(id);});tabs.append(b);
+import { cards, defaults, themes, topics, steps, preset, presets, rendererSettings } from './renderer-settings.js';
+import { el, icon, button, mini, pressed, sketch, call } from './studio-ui.js';
+
+const previous = 'yuvomi-bloomin8-designer-v2';
+const tabs = { layout: 'Layout', widgets: 'Inhalte', children: 'Kinder', device: 'Rahmen' };
+const includesPhoto = s => s.showPhoto || s.mode !== 'dashboard';
+
+export function mountDesigner(container, { signal, sheet, user } = {}) {
+  const root = el('div', 'b8-studio');
+  if (sheet) {
+    const css = el('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('./style.css', import.meta.url).href;
+    root.append(css);
   }
-  fields.replaceChildren();
-  if(page==='template'){
-   const panel=el('section','b8-panel');panel.append(el('h3','','Wähle deine Dashboard-Vorlage'));
-   const grid=el('div','b8-template-grid');
-   for(const [id,icon,name,description] of [['family','🏠','Familie','Kalender, Geburtstage, Notizen – ohne Foto'],['photo-focus','🖼️','Fotos','Bilder im Mittelpunkt'],['kids','🦄','Kinder','Große Symbole und tägliche Überraschung'],['minimal','◻️','Minimal','Großer Kalender, wenig Ablenkung']]){
-    const b=el('button','b8-template-card');b.type='button';b.setAttribute('aria-pressed',String(state.template===id));b.append(el('span','',icon),el('strong','',name),el('small','',description));
-    b.addEventListener('click',()=>{applyTemplate(id);update();show('template');});grid.append(b);
-   }
-   panel.append(grid);fields.append(panel,section('Bildschirmmodus','', ['mode'],state));
+  const key = 'b8-draft-v3-' + (user?.id ?? 'local');
+  const controller = new AbortController();
+  const stopped = () => controller.signal.aborted || !container.contains(root);
+  let page = 'layout', state = rendererSettings(defaults), server = null, busy = false;
+  let timer, pending, valid = false, hint = [], changed = false, ticket = 0;
+  let selected = 'calendar', dragged;
+  const header = el('div', 'b8-header');
+  const info = el('div');
+  const status = el('div', 'b8-status');
+  const title = el(sheet ? 'h3' : 'h2', '', 'Rahmen gestalten');
+  const publish = button('Für Rahmen speichern', () => save(), 'send', 'b8-primary');
+  info.append(title, status);
+  header.append(info, publish);
+  const message = el('div', 'b8-message');
+  message.setAttribute('role', 'status');
+  const columns = el('div', 'b8-columns');
+  const edit = el('div', 'b8-edit');
+  const nav = el('div', 'b8-nav');
+  const fields = el('div', 'b8-fields');
+  const preview = el('section', 'b8-preview');
+  const meta = el('div', 'b8-preview-head');
+  const refresh = mini('refresh', 'Vorschau aktualisieren', () => update(0));
+  const expand = mini('expand', 'Große Vorschau', () => zoom.showModal());
+  const label = el('strong', '', 'Vorschau');
+  const dimensions = el('span', 'b8-muted');
+  meta.append(label, dimensions, refresh, expand);
+  const frame = el('div', 'b8-frame');
+  const caption = el('p', 'b8-caption');
+  caption.setAttribute('role', 'status');
+  const actions = el('div', 'b8-actions');
+  const undo = button('Änderungen verwerfen', () => {
+    state = rendererSettings(server?.settings || defaults);
+    changed = false;
+    note('');
+    show(page);
+    update(0);
+  }, 'back', 'b8-flat');
+  const solve = button('Lösung zeigen', () => solution(), 'search');
+  const zoom = el('dialog', 'b8-zoom');
+  zoom.setAttribute('aria-label', 'Gerätebild');
+  const large = el('div', 'b8-large');
+  zoom.append(mini('close', 'Schließen', () => zoom.close()), large);
+  actions.append(solve, undo);
+  preview.append(meta, frame, caption, actions);
+  edit.append(nav, fields);
+  columns.append(edit, preview);
+  root.append(header, message, columns, zoom);
+  container.replaceChildren(root);
+  function cleanup() {
+    clearTimeout(timer);
+    pending?.abort();
+    controller.abort();
+    observer.disconnect();
+    zoom.close();
+    frame.replaceChildren();
+    large.replaceChildren();
   }
-  if(page==='design')fields.append(section('Farben und Darstellung','Wähle das Aussehen deines Dashboards.',['theme','orientation','fontScale','contrast','spacing','showDivider'],state));
-  if(page==='widgets'){
-   fields.append(el('p','b8-muted','Widgets in der Vorschau ziehen oder anklicken. Alternativ mit den Pfeilen verschieben.'));
-   fields.append(section('Inhalte ein- und ausblenden','',['showCalendar','showPhoto','showBirthdays','showNotes','showWeather','showTimetable','showTasks','showClothing','showDailyMotif','showLearning'],state));
-   fields.append(selectedEditor());const picker=el('select','b8-input');for(const key of state.widgetOrder){const o=el('option','',key);o.value=key;picker.append(o);}picker.value=selected;picker.addEventListener('change',()=>{selected=picker.value;show('widgets');});fields.prepend(picker);
+  const observer = new MutationObserver(() => {
+    if (!root.isConnected) cleanup();
+  });
+  // Settings sheets have no router signal.
+  observer.observe(document.body, { childList: true, subtree: true });
+  signal?.addEventListener('abort', cleanup, { once: true });
+  if (signal?.aborted) return cleanup();
+
+  function note(value, error = false) {
+    message.textContent = value;
+    message.classList.toggle('b8-error', error);
   }
-  if(page==='preview'){
-   fields.append(section('Vorschau und Bildschirmmodus','Die Vorschau zeigt Beispieldaten, kein gerendertes Gerätebild.',['mode','showClock'],state));
-   if(state.template==='kids')fields.append(section('Tägliche Überraschung','Das Motiv bleibt pro Berliner Kalendertag gleich.',['showDailyMotif','motifCategory','motifSeed','kidsLabels','kidsRoutine'],state));
+  function controls() {
+    status.textContent = busy ? 'Verbindung läuft …' : !server ? 'Lokaler Entwurf' :
+      !server.writable ? 'Nur Lesen' : changed ? 'Ungespeicherte Änderungen' : 'Im Relay gespeichert';
+    status.classList.toggle('b8-connected', !!server && !changed);
+    publish.disabled = busy || !changed || !valid || !server?.writable || (includesPhoto(state) && !server.paired);
+    undo.hidden = !changed;
+    fields.inert = busy;
+    nav.inert = busy;
+    undo.disabled = refresh.disabled = busy;
+    expand.disabled = !valid;
+    solve.hidden = !hint.length || !valid;
   }
-  if(page==='device'){
-   fields.append(section('Gerät und Aktualisierung','Entwurfswerte: Der aktive Docker-Relay bleibt unverändert.',['intervalMinutes','nightEnabled','nightStart','nightEnd','imageQuality','showBattery','showLastPull','showNextPull'],state));
+  function solution() {
+    const shown = frame.querySelector('.b8-marker');
+    for (const host of [frame, large]) {
+      host.querySelectorAll('.b8-marker').forEach(node => node.remove());
+      if (!shown) hint.forEach(([x, y], i) => {
+        const mark = el('span', 'b8-marker', i+1);
+        mark.style.left = x+'%';
+        mark.style.top = y+'%';
+        host.append(mark);
+      });
+    }
+    solve.lastElementChild.textContent = shown ? 'Lösung zeigen' : hint.length+' gefunden · Ausblenden';
   }
-  update();
- }
- fields.addEventListener('input',collect);
- fields.addEventListener('change',collect);
- save.addEventListener('click',()=>{collect();try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(KEY+'-renderer',JSON.stringify(rendererSettings(state)));status.textContent='Lokal gespeichert. Der Rahmen bleibt unverändert.';}catch{status.textContent='Speichern im Browser fehlgeschlagen.';}});
- reset.addEventListener('click',()=>{Object.assign(state,defaults,{widgetOrder:[...defaults.widgetOrder],widgetSizes:{},widgetHeights:{}});localStorage.removeItem(KEY);localStorage.removeItem(KEY+'-renderer');selected='calendar';show('template');status.textContent='Entwurf zurückgesetzt.';});
- container.replaceChildren(root);show('template');
+  function update(delay = 380) {
+    const requestId = ++ticket;
+    clearTimeout(timer);
+    pending?.abort();
+    valid = false;
+    hint = [];
+    solve.lastElementChild.textContent = 'Lösung zeigen';
+    frame.querySelectorAll('.b8-marker').forEach(node => node.remove());
+    controls();
+    dimensions.textContent = state.orientation === 'landscape' ? '1600 × 1200' : '1200 × 1600';
+    preview.classList.toggle('b8-portrait', state.orientation === 'portrait');
+    if (!server) {
+      frame.replaceChildren(sketch(state));
+      caption.textContent = 'Lokale Skizze. Die Bildvorschau braucht das Relay.';
+      return;
+    }
+    frame.classList.add('b8-wait');
+    caption.textContent = 'Bild wird berechnet …';
+    timer = setTimeout(async () => {
+      pending = new AbortController();
+      try {
+        const { src, hints } = await call('preview', {
+          method: 'POST', state, csrf: server.csrf, signal: pending.signal
+        });
+        if (stopped() || requestId !== ticket) return;
+        const img = el('img');
+        img.alt = 'Vorschau des BLOOMIN8-Bildes';
+        img.src = src;
+        await img.decode();
+        if (stopped() || requestId !== ticket) return;
+        frame.replaceChildren(img);
+        large.replaceChildren(img.cloneNode());
+        hint = hints.solution || [];
+        valid = true;
+        const errors = (hints.warnings || []).map(k => cards[k]?.[1] || k);
+        caption.textContent = errors.length ? 'Bitte Zugriff prüfen · ' + errors.join(', ') :
+          changed ? 'Entwurf mit aktuellen Daten. Noch nicht am Rahmen aktiv.' :
+          'Aktuelle Berechnung für den Rahmen. Das Display aktualisiert sich beim Abruf.';
+        frame.classList.remove('b8-wait');
+      } catch (e) {
+        if (requestId !== ticket || stopped()) return;
+        frame.replaceChildren(el('div', 'b8-empty', e.message));
+        caption.textContent = 'Vorschau nicht verfügbar. Einstellungen prüfen.';
+        frame.classList.remove('b8-wait');
+      } finally {
+        if (!stopped() && requestId === ticket) controls();
+      }
+    }, delay);
+  }
+  function change(patch, redraw = false) {
+    state = { ...state, ...patch };
+    changed = JSON.stringify(state) !== JSON.stringify(rendererSettings(server?.settings || defaults));
+    note('');
+    if (redraw) show(page);
+    update();
+  }
+  async function connect() {
+    if (changed && !window.confirm('Ungespeicherte Änderungen durch die gespeicherte Version ersetzen?')) return;
+    busy = true;
+    controls();
+    try {
+      const result = await call('settings', { signal: controller.signal });
+      if (stopped()) return;
+      if (!result.settings || !result.csrf || !result.device || !result.revision) {
+        throw new Error('Das Relay benötigt ein Update auf Version 2.');
+      }
+      server = result;
+      state = rendererSettings(result.settings);
+      changed = false;
+      note('');
+    } catch (e) {
+      if (!stopped()) {
+        server = null;
+        note(e.message, true);
+      }
+    } finally {
+      if (!stopped()) {
+        busy = false;
+        show(page);
+        update(0);
+      }
+    }
+  }
+  async function save() {
+    if (publish.disabled) return;
+    busy = true;
+    controls();
+    try {
+      const result = await call('settings', { method: 'PUT', state, csrf: server.csrf,
+        revision: server.revision, signal: controller.signal });
+      if (stopped()) return;
+      server.settings = result.settings;
+      server.revision = result.revision;
+      changed = false;
+      note('Gespeichert. Der Rahmen übernimmt das Bild beim nächsten regulären Abruf.');
+    } catch (e) {
+      if (!stopped()) note(e.message, true);
+    } finally {
+      if (!stopped()) {
+        busy = false;
+        controls();
+      }
+    }
+  }
+  async function pair(code) {
+    const remove = code === null;
+    if (!window.confirm(remove ? 'Lokale Kopplung entfernen? Den Gerätezugriff anschließend in Yuvomi widerrufen.' :
+      'Nur einen Code für ein eigenes BLOOMIN8-Display verwenden. Yuvomi trennt ein zuvor mit diesem Display gekoppeltes Gerät. Fortfahren?')) return;
+    busy = true;
+    controls();
+    try {
+      const result = await call('display', { method: remove ? 'DELETE' : 'POST',
+        state: remove ? undefined : { code }, csrf: server.csrf, signal: controller.signal });
+      if (stopped()) return;
+      server.paired = result.paired;
+      note(remove ? 'Lokale Kopplung entfernt.' : 'Yuvomi-Display gekoppelt.');
+    } catch (e) {
+      if (!stopped()) note(e.message, true);
+    } finally {
+      if (!stopped()) {
+        busy = false;
+        show(page);
+        update(0);
+      }
+    }
+  }
+
+  function section(title, help) {
+    const box = el('section', 'b8-box');
+    box.append(el('h4', '', title));
+    if (help) box.append(el('p', 'b8-muted', help));
+    fields.append(box);
+    return box;
+  }
+  function control(key, title, choices, redraw = false) {
+    const wrap = el('label', 'b8-field');
+    const toggle = typeof state[key] === 'boolean';
+    const input = el(choices && !Array.isArray(choices) ? 'select' : 'input');
+    const number = typeof state[key] === 'number';
+    if (toggle) {
+      input.type = 'checkbox';
+      input.checked = state[key];
+    } else if (Array.isArray(choices)) {
+      input.type = 'number';
+      [input.min, input.max] = choices;
+    } else if (choices) {
+      for (const [k, label] of Object.entries(choices)) input.add(new Option(label, k));
+    } else {
+      input.maxLength = 120;
+      input.placeholder = 'Was ist heute wichtig?';
+      wrap.classList.add('b8-stack');
+    }
+    if (!toggle) input.value = state[key];
+    input.name = key;
+    input.oninput = () => change({ [key]: toggle ? input.checked : number ? Number(input.value) : input.value }, redraw);
+    wrap.append(el('span', '', title), input);
+    return wrap;
+  }
+  function layout() {
+    const options = section('Vorlage');
+    for (const [id, [title, help, picture]] of Object.entries(presets)) {
+      const b = button(title, () => change(preset(state, id), true), picture, 'b8-preset');
+      b.lastElementChild.append(el('small', '', help));
+      if (id === state.template) b.append(icon('check'));
+      options.append(pressed(b, id === state.template));
+    }
+    const design = section('Darstellung');
+    design.append(control('orientation', 'Ausrichtung', { landscape: 'Querformat', portrait: 'Hochformat' }));
+    const colors = el('div', 'b8-colors');
+    const name = el('span', 'b8-muted', themes[state.theme]?.[0]);
+    for (const [id, [label, a, b]] of Object.entries(themes)) {
+      const swatch = button(label, () => change({ theme: id }, true), null, 'b8-swatch');
+      swatch.title = label;
+      swatch.setAttribute('aria-label', label);
+      swatch.style.background = 'linear-gradient(130deg,' + a + ' 50%,' + b + ' 50%)';
+      colors.append(pressed(swatch, id === state.theme));
+    }
+    design.append(colors, name);
+    design.append(control('mode', 'Anzeige', { dashboard: 'Dashboard', photo: 'Foto im Vollbild', alternate: 'Im Wechsel' }, true));
+    if (state.mode === 'alternate') design.append(control('rotationMinutes', 'Wechsel nach Minuten', [5, 1440]));
+    if (includesPhoto(state)) photoControls();
+    drafts();
+  }
+  function drafts() {
+    const box = section('Entwürfe auf diesem Gerät', 'Lokale Kopien enthalten auch die Familiennotiz. Nur auf privaten Geräten sichern.');
+    const buttons = el('div', 'b8-line');
+    const store = button('Lokal sichern', () => {
+      try {
+        localStorage.setItem(key, JSON.stringify(state));
+        note('Entwurf im Browser gespeichert.');
+        show(page);
+      } catch { note('Browser-Speicher nicht verfügbar.', true); }
+    });
+    buttons.append(store);
+    try {
+      const entry = localStorage.getItem(key) ? key : previous;
+      const saved = localStorage.getItem(entry);
+      if (saved) {
+        buttons.append(button(entry === previous ? 'Alten Entwurf laden' : 'Laden', () => {
+          try {
+            const draft = rendererSettings(JSON.parse(saved));
+            if (entry === previous) {
+              draft.kidsRoutine = draft.template === 'kids' && draft.kidsRoutine;
+              draft.showNotes = false;
+            }
+            change(draft, true);
+            note('Entwurf geladen. Bitte alle Einstellungen vor der Übernahme prüfen.');
+          } catch { note('Entwurf kann nicht geladen werden.', true); }
+        }));
+        buttons.append(button('Löschen', () => {
+          if (!window.confirm('Lokale Kopie löschen?')) return;
+          localStorage.removeItem(entry);
+          if (entry === previous) localStorage.removeItem(previous + '-renderer');
+          show(page);
+        }));
+      }
+    } catch { store.disabled = true; }
+    box.append(buttons);
+  }
+  function photoControls() {
+    const box = section('Fotos aus Yuvomi', !server?.paired ?
+      'Im Bereich „Rahmen“ ein eigenes Yuvomi-Display koppeln und den Bildschirmschoner aktivieren.' :
+      'Das Album wird in Yuvomi verwaltet. Bei Ausfall bleibt das Dashboard als Rückfallansicht.');
+    box.append(control('photoFit', 'Zuschnitt', { cover: 'Füllend', contain: 'Ganzes Bild' }),
+      control('photoInterval', 'Neues Foto', { daily: 'Täglich', hourly: 'Stündlich', 'every-pull': 'Je Intervall' }),
+      control('photoGrayscale', 'Graustufen'));
+  }
+
+  function widgets() {
+    const box = section('Inhalte ordnen', 'Von oben nach unten, im Querformat erst links, dann rechts. Mit den Pfeilen verschieben oder ziehen.');
+    const active = state.widgetOrder.filter(id => state[cards[id][0]]);
+    const inactive = state.widgetOrder.filter(id => !active.includes(id));
+    function move(id, pos) {
+      const order = active.filter(key => key !== id);
+      order.splice(pos, 0, id);
+      selected = id;
+      change({ widgetOrder: order.concat(inactive) }, true);
+    }
+    for (const id of active.concat(inactive)) {
+      const [key, title, picture] = cards[id];
+      const index = active.indexOf(id);
+      const row = el('div', 'b8-widget');
+      const select = button(title, () => { selected = id; show(page); }, picture, 'b8-flat');
+      row.append(pressed(select, selected === id));
+      if (index >= 0) {
+        const up = mini('up', title + ' nach oben', () => move(id, index-1));
+        const down = mini('down', title + ' nach unten', () => move(id, index+1));
+        up.disabled = index === 0;
+        down.disabled = index === active.length - 1;
+        row.append(up, down);
+        row.draggable = true;
+        row.ondragstart = e => { dragged = id; e.dataTransfer.setData('text/plain', id); };
+        row.ondragend = () => { dragged = null; };
+        row.ondragover = e => { if (dragged) e.preventDefault(); };
+        row.ondrop = e => {
+          if (!dragged) return;
+          e.preventDefault();
+          move(dragged, index);
+          dragged = null;
+        };
+      }
+      const toggle = control(key, title, undefined, true);
+      toggle.classList.add('b8-toggle');
+      toggle.oninput = () => { selected = id; show(page); };
+      row.append(toggle);
+      box.append(row);
+      if (selected === id && state[key]) {
+        const more = el('div', 'b8-more');
+        if (id === 'calendar') {
+          more.append(control('calendarLimit', 'Termine', [1, 5]),
+            control('calendarFontScale', 'Schrift', { compact: 'Kompakt', normal: 'Normal', large: 'Groß' }),
+            control('showAllDay', 'Ganztägige Termine'));
+        } else if (id === 'notes') {
+          more.append(control('note', 'Notiz · bis 120 Zeichen'));
+        } else if (id === 'weather') {
+          more.append(control('showClothing', 'Kleidungstipp'));
+        } else if (['routine', 'motif', 'game', 'learning'].includes(id)) {
+          more.append(button('In Kinder bearbeiten', () => show('children')));
+        } else if (id === 'photo') {
+          more.append(button('Fotoeinstellungen', () => show('layout')));
+        } else {
+          more.append(el('p', 'b8-muted', {
+            tasks: 'Offene und laufende Aufgaben für heute, überfällige und undatierte Aufgaben.',
+            timetable: 'Heutige Dienste aus Yuvomi. Freie Tage werden übersprungen.',
+            birthdays: 'Die nächsten Geburtstage aus Yuvomi.'
+          }[id]));
+        }
+        box.append(more);
+      }
+    }
+  }
+  function children() {
+    const game = section('Suche des Tages', 'Zählt im Landschaftsbild alle Symbole, die oben zu sehen sind. Das Beispiel zählt nicht mit. Die Lösung bleibt im Modul.');
+    game.append(control('showGame', 'Suchspiel', undefined, true));
+    if (state.showGame) game.append(control('gameLevel', 'Stufe', {
+      easy: 'Leicht · 7 Bilder', normal: 'Mittel · 15 Bilder', hard: 'Knifflig · 30 Bilder'
+    }));
+    const routine = section('Mein Tag', 'Die Reihenfolge der ausgewählten Bilder bestimmt den Ablauf.');
+    routine.append(control('kidsRoutine', 'Bilderfolge', undefined, true));
+    if (state.kidsRoutine) {
+      const list = el('div', 'b8-line');
+      for (const [id, label] of Object.entries(steps)) {
+        const i = state.routine.indexOf(id);
+        const b = button((i < 0 ? '' : (i+1)+' · ') + label, () => {
+          const values = i < 0 ? [...state.routine, id] : state.routine.filter(k => k !== id);
+          change({ routine: values }, true);
+        }, null, 'b8-step');
+        b.disabled = i === -1 ? state.routine.length >= 6 : state.routine.length === 1;
+        list.append(pressed(b, i >= 0));
+      }
+      routine.append(list, control('kidsLabels', 'Text unter den Bildern'));
+    }
+    const learn = section('Englisch entdecken');
+    learn.append(control('showLearning', 'Wortschatz', undefined, true));
+    if (state.showLearning) learn.append(control('learningTopic', 'Thema', topics),
+      control('learningCount', 'Wörter', [1, 3]),
+      control('learningLanguage', 'Sprache', { both: 'Deutsch + Englisch', english: 'Nur Englisch' }),
+      control('learningInterval', 'Wechsel', { daily: 'Täglich', weekly: 'Montags' }),
+      control('learningSize', 'Schrift', { normal: 'Normal', large: 'Groß' }));
+    const friend = section('Täglicher Gast');
+    friend.append(control('showDailyMotif', 'Motiv des Tages', undefined, true));
+    if (state.showDailyMotif) friend.append(control('motifCategory', 'Motivwelt', {
+      mixed: 'Gemischt', animals: 'Tiere', vehicles: 'Fahrzeuge', fantasy: 'Fantasie'
+    }));
+  }
+  function device() {
+    const d = server?.device;
+    const box = section('Letzte Meldung', 'Status seit dem letzten Relay-Start. Ein schlafender Rahmen holt Änderungen beim nächsten Abruf.');
+    if (d) {
+      const time = raw => raw ? new Date(raw).toLocaleString('de-DE', {
+        timeZone: d.timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+      }) : '–';
+      for (const [name, value] of [
+        ['Letzter Abruf', time(d.lastPull)], ['Nächster Abruf', time(d.nextWake)],
+        ['Rückmeldung', d.lastSignal ? (d.success ? 'OK · ' : 'Fehler · ')+time(d.lastSignal) : '–'],
+        ['Akku', d.battery != null ? d.battery + ' %' : '–']
+      ]) {
+        const row = el('div', 'b8-field');
+        row.append(el('span', '', name), el('strong', '', value));
+        box.append(row);
+      }
+    }
+    box.append(button('Vom Relay neu laden', connect, 'refresh'));
+    const timing = section('Aktualisierung', d?.timezone || 'Europe/Berlin');
+    timing.append(control('intervalMinutes', 'Abstand in Minuten', [5, 1440]),
+      control('nightEnabled', 'Nachtpause', undefined, true));
+    if (state.nightEnabled) timing.append(control('nightStart', 'Beginn · Uhr', [0, 23]), control('nightEnd', 'Ende · Uhr', [0, 23]));
+    timing.append(control('imageQuality', 'JPEG-Qualität', [50, 95]), control('showClock', 'Zeit des Abrufs'), control('showBattery', 'Akkustand'));
+    const photos = section('Immich über Yuvomi', 'Für Fotos ein eigenes Display in Yuvomi anlegen, den Bildschirmschoner dafür erlauben und hier den Einmalcode eingeben.');
+    if (server?.paired) {
+      photos.append(el('strong', '', 'Display lokal hinterlegt'));
+      if (server.writable) photos.append(button('Kopplung entfernen', () => pair(null)));
+    } else if (server?.writable) {
+      const field = el('label', 'b8-field');
+      const code = el('input');
+      code.setAttribute('autocomplete', 'off');
+      code.type = 'password';
+      code.maxLength = 24;
+      field.append(el('span', '', 'Einmalcode'), code);
+      photos.append(field, button('Display koppeln', () => pair(code.value)));
+    }
+  }
+  function show(id) {
+    page = id;
+    nav.replaceChildren();
+    for (const [name, title] of Object.entries(tabs)) {
+      const b = button(title, () => show(name), null, 'b8-tab');
+      nav.append(pressed(b, name === page));
+    }
+    fields.replaceChildren();
+    if (!server) fields.append(button('Mit Relay verbinden', connect, 'refresh'));
+    ({ layout, widgets, children, device })[id]();
+    controls();
+  }
+  show('layout');
+  connect();
 }

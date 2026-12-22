@@ -1,21 +1,37 @@
-name: Test BLOOMIN8 MVP
+name: Test BLOOMIN8
 on:
   push:
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   python-and-docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install dependencies
-        run: pip install pillow==11.3.0
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core fonts-noto-color-emoji
+          pip install pillow==13.0.0 playwright==1.62.0
+          python -m playwright install chromium --with-deps
       - name: Unit and HTTP integration tests
         run: python -m unittest discover -s tests -v
-      - name: Compile server
-        run: python -m py_compile service/server.py
-      - name: Build container
-        run: docker build -t yuvomi-bloomin8:test ./service
+      - name: Test studio with a local Yuvomi fixture
+        run: python tests/browser_smoke.py
+      - name: Validate Caddy and Compose examples
+        run: |
+          docker run --rm -v "$PWD/Caddyfile.example:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+          YUVOMI_API_TOKEN=dummy EINK_PULL_TOKEN=dummy docker compose --env-file .env.example -f compose.arcane.yml config -q
+          YUVOMI_API_TOKEN=dummy EINK_PULL_TOKEN=dummy docker compose --env-file .env.example -f compose.eink.yml config -q
+      - name: Build container and check startup
+        run: |
+          docker build -t yuvomi-bloomin8:test ./service
+          docker run --rm -d --name test-relay -p 127.0.0.1:8088:8088 -e EINK_PULL_TOKEN=dummy-long-enough-for-this-test -e EINK_PUBLIC_URL=http://frame.local:8088 yuvomi-bloomin8:test
+          trap 'docker stop test-relay' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8088/health

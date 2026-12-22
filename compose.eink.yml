@@ -1,18 +1,36 @@
+# Standalone Compose stack. Keep the existing volume name on upgrades.
+# No registry publishing is required.
 services:
   yuvomi-bloomin8:
-    build: ./service
+    build:
+      context: ./service
+      dockerfile: Dockerfile
+    image: yuvomi-bloomin8:latest
     restart: unless-stopped
     ports:
       - "8088:8088"
     environment:
       TZ: ${TZ:-Europe/Berlin}
-      EINK_PULL_TOKEN: ${EINK_PULL_TOKEN:?Set EINK_PULL_TOKEN}
-      EINK_DEVICE_ID: ${EINK_DEVICE_ID:?Set EINK_DEVICE_ID}
-      EINK_PUBLIC_URL: ${EINK_PUBLIC_URL:?Set EINK_PUBLIC_URL}
-      EINK_INTERVAL_MINUTES: ${EINK_INTERVAL_MINUTES:-30}
-      EINK_NIGHT_START: ${EINK_NIGHT_START:-21}
-      EINK_NIGHT_END: ${EINK_NIGHT_END:-6}
+      YUVOMI_URL: ${YUVOMI_URL:?Set the internal Yuvomi URL, e.g. http://yuvomi:3000}
+      YUVOMI_API_TOKEN: ${YUVOMI_API_TOKEN:?Create a read-only calendar API token in Yuvomi}
+      EINK_PULL_TOKEN: ${EINK_PULL_TOKEN:?Use your existing BLOOMIN8 device token}
+      EINK_DEVICE_ID: ${EINK_DEVICE_ID:-}
+      # Use a short-lived URL without a query string on older firmware.
+      EINK_CLEAN_IMAGE_URL: ${EINK_CLEAN_IMAGE_URL:-false}
+      EINK_PUBLIC_URL: ${EINK_PUBLIC_URL:?Set http://SYNOLOGY_LAN_IP:8088}
+      EINK_INTERVAL_MINUTES: "${EINK_INTERVAL_MINUTES:-30}"
+      EINK_NIGHT_START: "${EINK_NIGHT_START:-21}"
+      EINK_NIGHT_END: "${EINK_NIGHT_END:-6}"
+      EINK_UI_ORIGIN: ${EINK_UI_ORIGIN:-}
+      EINK_SETTINGS_TOKEN: ${EINK_SETTINGS_TOKEN:-}
     volumes:
-      - bloomin8-data:/app/data
+      - bloomin8-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health',timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
 volumes:
   bloomin8-data:

@@ -200,7 +200,7 @@ class Handler(BaseHTTPRequestHandler):
         pull = params.get("pull_id", [""])[0]
         device = params.get("device_id", [""])[0]
         if path == "/eink_signal":
-            if DEVICE_ID and not matches(device, DEVICE_ID):
+            if DEVICE_ID and device and not matches(device, DEVICE_ID):
                 return self.json(403, {"error": "Unknown device"})
             success = params.get("success", [""])[0] == "1"
             with _lock:

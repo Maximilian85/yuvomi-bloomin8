@@ -32,6 +32,9 @@ jobs:
       - name: Build container and check startup
         run: |
           docker build -t yuvomi-bloomin8:test ./service
-          docker run --rm -d --name test-relay -p 127.0.0.1:8088:8088 -e EINK_PULL_TOKEN=dummy-long-enough-for-this-test -e EINK_PUBLIC_URL=http://frame.local:8088 yuvomi-bloomin8:test
-          trap 'docker stop test-relay' EXIT
-          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8088/health
+          docker run -d --name test-relay -p 127.0.0.1:8088:8088 \
+            -e EINK_PULL_TOKEN=dummy-long-enough-for-this-test -e EINK_PUBLIC_URL=http://frame.local:8088 \
+            -e EINK_NIGHT_START=0 -e EINK_NIGHT_END=0 -e EINK_CLEAN_IMAGE_URL=true \
+            -e EINK_UI_ORIGIN=https://studio.example yuvomi-bloomin8:test
+          trap 'docker logs test-relay && docker rm -f test-relay' EXIT
+          python tests/container_check.py

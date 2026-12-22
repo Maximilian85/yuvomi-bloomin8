@@ -33,6 +33,15 @@ WORDS = json.loads(Path(__file__).with_name("words.json").read_text(encoding="ut
 ALL_WORDS = sum(WORDS.values(), [])
 MOTIFS = {k: WORDS[k] for k in ("animals", "vehicles", "fantasy")}
 MOTIFS["mixed"] = sum(MOTIFS.values(), [])
+ACTIONS = [
+    ("👏", "Klatsche für jeden Fund einmal."),
+    ("👋", "Winke für jeden Fund einmal."),
+    ("🦶", "Stampfe für jeden Fund einmal."),
+    ("👐", "Zeig die Zahl mit deinen Fingern."),
+    ("🐸", "Hüpfe für jeden Fund wie ein Frosch."),
+    ("🐱", "Miaue für jeden Fund einmal."),
+    ("🥁", "Klopfe die Zahl auf den Tisch."),
+]
 NAMES = dict(tasks="Aufgaben", birthdays="Geburtstage", timetable="Dienstplan",
              weather="Wetter", calendar="Kalender", photo="Familienfoto")
 
@@ -114,14 +123,28 @@ def event_time(event, now):
         return "–"
 
 
-def calendar(d, box, events, now, s, accent, error):
+def agenda(events, tomorrow, now, s):
+    def ordered(items):
+        visible = [e for e in items if s["showAllDay"] or not e.get("all_day")]
+        return sorted(visible, key=lambda e: (not bool(e.get("all_day")), event_time(e, now)))
+
+    today = ordered(events)
+    spare = max(0, s["calendarLimit"] - len(today))
+    following = ordered(tomorrow)[:spare] if s["showTomorrow"] else []
+    return today, following
+
+
+def calendar(d, box, events, tomorrow, now, s, accent, error):
     x, y, right, bottom = box
     w = right-x
-    if not s["showAllDay"]:
-        events = [e for e in events if not e.get("all_day")]
-    ordered = sorted(events, key=lambda e: (not bool(e.get("all_day")), event_time(e, now)))
+    today, following = agenda(events, tomorrow, now, s)
+    ordered = today + following
     limit = s["calendarLimit"]
     header = "Heute" if not error else "Kalender"
+    if following:
+        header = "Heute und morgen" if today else "Morgen"
+        if not today:
+            text(d, right-30, y+49, "Heute frei", 25, 245, GRAY, align="r")
     text(d, x+30, y+49, header, 41, w-280, accent)
     if len(ordered) > limit:
         text(d, right-30, y+49, f"+ {len(ordered)-limit} weitere", 25, 245, GRAY, align="r")
@@ -147,7 +170,11 @@ def calendar(d, box, events, now, s, accent, error):
         who = who or clean(event.get("assigned_name"))
         height = min(82, row-14)
         d.rounded_rectangle((x+29, cy-height/2, x+43, cy+height/2), 6, color, INK, 1)
-        text(d, x+59, cy, event_time(event, now), min(36, size), 138, accent, shrink=25)
+        next_day = bool(today) and i >= len(today)
+        if next_day:
+            text(d, x+59, cy-21, "Morgen", 21, 138, GRAY)
+        text(d, x+59, cy+(12 if next_day else 0), event_time(event, now), min(33 if next_day else 36, size),
+             138, accent, shrink=25)
         text(d, x+213, cy-(14 if who else 0), event.get("title") or "Termin",
              size, w-240, shrink=max(25, size-9))
         if who:
@@ -255,7 +282,7 @@ def render(now, events=None, error=None, settings=None, *, extras=None, errors=N
         fill = tint if key in ("routine", "notes", "motif") else WHITE
         d.rounded_rectangle(box, 28, fill, accent, 3)
         if key == "calendar":
-            calendar(d, box, events or [], now, s, accent, error)
+            calendar(d, box, events or [], data.get("tomorrow", []), now, s, accent, error)
         elif key == "game":
             plan = discovery.puzzle(day, s["gameLevel"])
             kind, de, en = plan["target"]
@@ -264,6 +291,11 @@ def render(now, events=None, error=None, settings=None, *, extras=None, errors=N
             text(d, x+120, y+81, f"{de}  ·  {en}    /    {discovery.SCENES[plan['scene']]}",
                  26, width-148, GRAY, False)
             fx, fy, fw, fh = x+17, y+115, width-34, height-132
+            if s["gameAction"]:
+                pic, action = ACTIONS[day.toordinal() % len(ACTIONS)]
+                fh -= 57
+                paste(img, icon(pic), x+51, b-37, 46)
+                text(d, x+93, b-36, action, 27, width-124, accent, shrink=21)
             img.paste(discovery.field(plan, fw, fh), (fx, fy))
             if hints is not None:
                 hints["solution"] = [[round(100*(fx+ax*fw)/w, 2), round(100*(fy+ay*fh)/h, 2)]
@@ -289,7 +321,7 @@ def render(now, events=None, error=None, settings=None, *, extras=None, errors=N
                 xx = x+15+u*(i+.5)
                 large = s["learningSize"] == "large"
                 if len(words) == 1:
-                    side = min(190 if not large else 236, height-36, width//3)
+                    side = min(260 if not large else 300, height-36, width//3)
                     paste(img, icon(pic), x+42+side/2, cy, side)
                     left = x+side+82
                     text(d, left, cy-33, "Heute zu Gast" if key == "motif" else
@@ -315,9 +347,14 @@ def render(now, events=None, error=None, settings=None, *, extras=None, errors=N
             weather(img, d, box, data[key], s, accent)
         elif key in ("tasks", "timetable", "birthdays"):
             text(d, x+30, y+42, NAMES[key], 32, width-60, accent)
-            lines = lines_for(key, data.get(key, []), now) or ["Heute nichts geplant"]
-            for i, line in enumerate(lines[:min(4, (height-74)//39)]):
-                text(d, x+30, y+94+i*39, line, 29, width-60, shrink=23)
+            lines = lines_for(key, data.get(key, []), now)
+            if not lines:
+                lines = [{"birthdays": "Keine Geburtstage eingetragen", "tasks": "Heute nichts offen",
+                          "timetable": "Heute kein Dienst"}[key]]
+            count = min(4, (height-74)//39)
+            step = min(76, (height-79)//min(count, len(lines)))
+            for i, line in enumerate(lines[:count]):
+                text(d, x+30, y+74+(i+.5)*step, line, min(39, step-8), width-60, shrink=23)
     if s["theme"] == "mono":
         img = ImageOps.grayscale(img).convert("RGB")
     if not preview and s["orientation"] == "landscape":

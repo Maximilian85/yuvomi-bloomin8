@@ -272,6 +272,29 @@ class Layout(unittest.TestCase):
                 self.assertEqual(len(cells), len(plan["positions"]))
         self.assertEqual(len(seen), 12)
 
+    def test_tomorrow_uses_only_spare_rows(self):
+        now = datetime.now(server.TZ)
+        s = cfg.validate({"showTomorrow": True, "calendarLimit": 3, "showAllDay": False})
+        today, tomorrow = board.agenda(EVENTS[:2], [{"title": "All day", "all_day": True}]+EVENTS, now, s)
+        self.assertEqual(today, EVENTS[:2])
+        self.assertEqual(tomorrow, EVENTS[:1])
+        self.assertEqual(board.agenda(EVENTS, EVENTS, now, s)[1], [])
+        self.assertEqual(board.agenda([], EVENTS, now, cfg.DEFAULTS)[1], [])
+        self.assertEqual(board.agenda([], EVENTS, now, s)[1], EVENTS[:3])
+
+    def test_solution_stays_local_to_preview(self):
+        now = datetime(2026, 12, 22, 7, 45, tzinfo=server.TZ)
+        expected = discovery.puzzle(now.date(), "normal")["count"]
+        for orientation in cfg.OPTIONS["orientation"]:
+            settings = {**KIDS, "orientation": orientation}
+            hints = {}
+            with_hints = board.render(now, EVENTS, settings=settings, preview=True, hints=hints)
+            self.assertEqual(with_hints, board.render(now, EVENTS, settings=settings, preview=True))
+            self.assertEqual(len(hints["solution"]), expected)
+            self.assertTrue(all(0 < x < 100 and 0 < y < 100 for x, y in hints["solution"]))
+            self.assertNotEqual(with_hints, board.render(now, EVENTS, preview=True,
+                                                        settings={**settings, "gameAction": False}))
+
     def test_presets_and_orientation(self):
         now = datetime(2026, 12, 22, 8, 30, tzinfo=server.TZ)
         self.assertEqual(len(board.ALL_WORDS), 120)

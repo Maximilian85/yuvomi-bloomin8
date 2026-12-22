@@ -1,5 +1,6 @@
 """Small, fixed-path Yuvomi client. Session, calendar and display never share credentials."""
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from http.client import HTTPException
 from http.cookies import SimpleCookie, CookieError
 from io import BytesIO
@@ -202,6 +203,9 @@ def extras(local, s):
     }
     jobs = {key: POOL.submit(_read, key, path, local)
             for key, path in routes.items() if s[settings.CARDS[key]]}
+    if s["showCalendar"] and s["showTomorrow"]:
+        tomorrow = local + timedelta(days=1)
+        jobs["tomorrow"] = POOL.submit(_read, "tomorrow", "/calendar"+day_query(tomorrow), tomorrow)
     if s["showPhoto"] or s["mode"] != "dashboard":
         jobs["photo"] = POOL.submit(_photo, local, s)
     return jobs

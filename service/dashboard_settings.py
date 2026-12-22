@@ -41,7 +41,8 @@ RANGES = {"calendarLimit": (1, 5), "imageQuality": (50, 95), "intervalMinutes": 
 DEFAULTS = {
     **{k: v[0] for k, v in OPTIONS.items()},
     **{k: False for k in CARDS.values()},
-    "showCalendar": True, "showClock": True, "showAllDay": True,
+    "showCalendar": True, "showClock": True, "showAllDay": True, "showTomorrow": False,
+    "gameAction": True,
     "calendarLimit": 5, "imageQuality": 90, "showBattery": True,
     "intervalMinutes": INTERVAL, "nightEnabled": START != END,
     "nightStart": START, "nightEnd": END,

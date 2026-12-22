@@ -17,7 +17,7 @@ const flags = Object.values(cards).map(([key]) => key);
 export const defaults = {
   ...Object.fromEntries(flags.map(key => [key, false])),
   template: 'family', mode: 'dashboard', theme: 'paper', orientation: 'landscape',
-  showCalendar: true, showClock: true, showAllDay: true, showBattery: true,
+  showCalendar: true, showClock: true, showAllDay: true, showTomorrow: false, gameAction: true, showBattery: true,
   calendarFontScale: 'normal', calendarLimit: 5, imageQuality: 90,
   intervalMinutes: 30, nightEnabled: true, nightStart: 21, nightEnd: 6,
   widgetOrder: Object.keys(cards), routine: ['brush', 'eat', 'dress', 'bag', 'shoes'],
@@ -55,7 +55,7 @@ export const presets = {
 export function preset(state, id) {
   const [, , , theme, visible] = presets[id];
   const next = { ...state, template: id, theme, mode: 'dashboard',
-    calendarFontScale: id === 'minimal' ? 'large' : 'normal',
+    showTomorrow: id === 'family', calendarFontScale: id === 'minimal' ? 'large' : 'normal',
     learningCount: id === 'kids' ? 3 : 1, widgetOrder: Object.keys(cards) };
   for (const [key, [field]] of Object.entries(cards)) next[field] = visible.includes(key);
   return next;

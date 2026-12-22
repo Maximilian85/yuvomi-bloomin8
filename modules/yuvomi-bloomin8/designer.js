@@ -141,7 +141,7 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
         large.replaceChildren(img.cloneNode());
         hint = hints.solution || [];
         valid = true;
-        const errors = (hints.warnings || []).map(k => cards[k]?.[1] || k);
+        const errors = (hints.warnings || []).map(k => k === 'tomorrow' ? 'Morgen' : cards[k]?.[1] || k);
         caption.textContent = errors.length ? 'Bitte Zugriff prüfen · ' + errors.join(', ') :
           changed ? 'Entwurf mit aktuellen Daten. Noch nicht am Rahmen aktiv.' :
           'Aktuelle Berechnung für den Rahmen. Das Display aktualisiert sich beim Abruf.';
@@ -378,7 +378,8 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
         if (id === 'calendar') {
           more.append(control('calendarLimit', 'Termine', [1, 5]),
             control('calendarFontScale', 'Schrift', { compact: 'Kompakt', normal: 'Normal', large: 'Groß' }),
-            control('showAllDay', 'Ganztägige Termine'));
+            control('showAllDay', 'Ganztägige Termine'),
+            control('showTomorrow', 'Bei Platz auch morgen'));
         } else if (id === 'notes') {
           more.append(control('note', 'Notiz · bis 120 Zeichen'));
         } else if (id === 'weather') {
@@ -404,6 +405,7 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
     if (state.showGame) game.append(control('gameLevel', 'Stufe', {
       easy: 'Leicht · 7 Bilder', normal: 'Mittel · 15 Bilder', hard: 'Knifflig · 30 Bilder'
     }));
+    if (state.showGame) game.append(control('gameAction', 'Mitmachidee zum Zählen'));
     const routine = section('Mein Tag', 'Die Reihenfolge der ausgewählten Bilder bestimmt den Ablauf.');
     routine.append(control('kidsRoutine', 'Bilderfolge', undefined, true));
     if (state.kidsRoutine) {

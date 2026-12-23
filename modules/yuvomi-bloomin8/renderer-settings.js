@@ -18,6 +18,7 @@ export const defaults = {
   ...Object.fromEntries(flags.map(key => [key, false])),
   template: 'family', mode: 'dashboard', theme: 'paper', orientation: 'landscape',
   showCalendar: true, showClock: true, showAllDay: true, showTomorrow: false, gameAction: true, showBattery: true,
+  smartCalendar: false, whiteBackground: false, gameYesterday: true, gameOccasions: true,
   calendarFontScale: 'normal', calendarLimit: 5, imageQuality: 90,
   intervalMinutes: 30, nightEnabled: true, nightStart: 21, nightEnd: 6,
   widgetOrder: Object.keys(cards), routine: ['brush', 'eat', 'dress', 'bag', 'shoes'],
@@ -36,6 +37,7 @@ export function rendererSettings(raw) {
   }
   clean.widgetOrder = [...new Set([...clean.widgetOrder, ...Object.keys(cards)])]
     .filter(key => Object.hasOwn(cards, key));
+  if (clean.template === 'kids' && raw?.smartCalendar === undefined) clean.smartCalendar = true;
   return clean;
 }
 
@@ -47,7 +49,7 @@ export const themes = {
 };
 export const presets = {
   family: ['Familie', 'Kalender, Geburtstage und das Wort des Tages', 'home', 'forest', ['calendar', 'birthdays', 'learning']],
-  kids: ['Kinder', 'Suchspiel, Tagesablauf, Kalender und Englisch', 'star', 'kids', ['calendar', 'routine', 'game', 'learning']],
+  kids: ['Kinder', 'Drei Tage im Blick, Suchspiel, Tagesablauf und Englisch', 'star', 'kids', ['calendar', 'routine', 'game', 'learning']],
   minimal: ['Kalender', 'Nur die Termine in großer Schrift', 'calendar', 'paper', ['calendar']],
   'photo-focus': ['Fotos', 'Kalender und ein Bild aus Yuvomi', 'photo', 'ocean', ['calendar', 'photo']]
 };
@@ -55,7 +57,8 @@ export const presets = {
 export function preset(state, id) {
   const [, , , theme, visible] = presets[id];
   const next = { ...state, template: id, theme, mode: 'dashboard',
-    showTomorrow: id === 'family', calendarFontScale: id === 'minimal' ? 'large' : 'normal',
+    smartCalendar: id === 'kids' || id === 'family', showTomorrow: id === 'family',
+    calendarFontScale: id === 'minimal' ? 'large' : 'normal',
     learningCount: id === 'kids' ? 3 : 1, widgetOrder: Object.keys(cards) };
   for (const [key, [field]] of Object.entries(cards)) next[field] = visible.includes(key);
   return next;

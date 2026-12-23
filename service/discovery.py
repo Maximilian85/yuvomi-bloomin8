@@ -1,9 +1,12 @@
 """A daily, reproducible counting game. Only the marked field contains pieces."""
+from datetime import date
 from functools import lru_cache
 import math
 import random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
+
+import landscapes
 
 INK, CREAM = "#172F3A", "#FFFDF1"
 RED, GOLD, TEAL, BLUE, PINK = "#E95439", "#FFCA32", "#11937B", "#3373C0", "#F589A9"
@@ -14,32 +17,97 @@ TARGETS = [
     ("butterfly", "Schmetterling", "butterfly"), ("gem", "Diamant", "diamond"),
     ("rocket", "Rakete", "rocket"), ("flower", "Blume", "flower"),
     ("kite", "Drachen", "kite"), ("bee", "Biene", "bee"),
+    ("fox", "Fuchs", "fox"), ("rabbit", "Hase", "rabbit"),
+    ("owl", "Eule", "owl"), ("duck", "Ente", "duck"),
 ]
 PLURAL = dict(zip((t[0] for t in TARGETS),
-                  "Sterne Äpfel Planeten Fische Herzen Pilze Schmetterlinge Diamanten Raketen Blumen Drachen Bienen".split()))
-SCENES = ("Am Bergsee", "Am Meer", "Im Zauberwald", "Im Hügelland")
+                  "Sterne Äpfel Planeten Fische Herzen Pilze Schmetterlinge Diamanten Raketen Blumen Drachen Bienen Füchse Hasen Eulen Enten".split()))
+SCENES = ("Am Bergsee", "Am Meer", "Im Zauberwald", "Im Hügelland",
+          "Auf dem Bauernhof", "Auf der Baustelle", "Unter Wasser", "Im Märchenwald")
 
 
-def puzzle(day, level):
-    """Keep the plan independent of orientation, font, system time and event order."""
+# Avoid covering the main landmark, even in a short portrait widget.
+# Coordinates are relative to the field, just like the studio solution.
+LANDMARKS = ((.75, .48), (.22, .39), (.54, .38), (.73, .49),
+             (.36, .44), (.60, .46), (.42, .62), (.59, .39))
+
+
+def puzzle(day, level, *, wide=False):
+    """Reflow a shallow field without changing the day's answer."""
     n = day.toordinal()
     rng = random.Random(f"b8-v1-{n}-{level}")
     cols, rows, pieces, minimum, maximum = {
         "easy": (5, 3, 7, 1, 3), "normal": (7, 4, 15, 2, 5), "hard": (9, 5, 30, 3, 8)
     }[level]
-    # Coprime strides visit every motif, with a different sequence each cycle.
-    target = TARGETS[(5*n + n//len(TARGETS)) % len(TARGETS)]
+    if wide:
+        cols, rows = {"easy": (7, 2), "normal": (10, 3), "hard": (15, 3)}[level]
+    # Keep the original counting sequence. Every fourth day brings an animal.
+    target = TARGETS[12 + n//4 % 4] if n % 4 == 3 else TARGETS[(5*n + n//12) % 12]
     count = rng.randint(minimum, maximum)
-    others = [t[0] for t in TARGETS if t != target]
+    scene = (n + n//13) % len(SCENES)
+    others = [t[0] for t in TARGETS if t != target and (t[0] != "fish" or scene in (0, 1, 6))]
     kinds = [target[0]]*count + rng.choices(others, k=pieces-count)
-    cells = rng.sample(range(rows*cols), pieces)
+    rng.shuffle(kinds)
+    cx, cy = LANDMARKS[scene]
+    cells = []
+    for i in range(cols*rows):
+        x = (i % cols + rng.uniform(.42, .58))/cols
+        y = (i // cols + rng.uniform(.42, .58))/rows
+        if abs(cx-x) > .18 or abs(cy-y) > .24:
+            cells.append((x, y))
     positions = []
-    for kind, cell in zip(kinds, cells):
-        x = (cell % cols + rng.uniform(.425, .575))/cols
-        y = (cell // cols + rng.uniform(.425, .575))/rows
-        positions.append((kind, x, y))
-    return dict(target=target, count=count, scene=(n + n//13) % 4, seed=n,
+    for kind in kinds:
+        # Prefer the sky for flying figures and the ground for small animals.
+        preferred = (.22 if kind in ("planet", "star", "kite", "rocket", "bee", "butterfly")
+                     else .79 if kind in ("flower", "mushroom", "fox", "rabbit", "duck", "fish")
+                     else .5)
+        def score(p):
+            nearby = sum(1 for k, x, y in positions if k == kind
+                         and abs(x-p[0]) < .29 and abs(y-p[1]) < .32)
+            return rng.random() + abs(p[1]-preferred)*.68 + nearby
+
+        pos = min(cells, key=score)
+        cells.remove(pos)
+        positions.append((kind, *pos))
+    # Break up straight lines where there is room. Check the original and
+    # moved neighbours, including corners, before accepting each move.
+    for i, (kind, x, y) in enumerate(positions):
+        for _ in range(8):
+            ax, ay = x+rng.uniform(-.31, .31)/cols, y+rng.uniform(-.31, .31)/rows
+            if min(ax*cols, (1-ax)*cols, ay*rows, (1-ay)*rows) < .42:
+                continue
+            if abs(cx-ax) <= .18 and abs(cy-ay) <= .24:
+                continue
+            if all(j == i or max(abs(ax-bx)*cols, abs(ay-by)*rows) >= .86
+                   for j, (_, bx, by) in enumerate(positions)):
+                positions[i] = kind, ax, ay
+                break
+    return dict(target=target, count=count, scene=scene, seed=n,
                 positions=positions, cols=cols, rows=rows)
+
+
+def easter_sunday(year):
+    """Gregorian Easter, Meeus/Jones/Butcher algorithm."""
+    a, (b, c) = year % 19, divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b+8)//25
+    g = (b-f+1)//3
+    h = (19*a+b-d-g+15) % 30
+    i, k = divmod(c, 4)
+    leap = (32+2*e+2*i-h-k) % 7
+    m = (a+11*h+22*leap)//451
+    month, day = divmod(h+leap-7*m+114, 31)
+    return date(year, month, day+1)
+
+
+def occasion(day, birthday):
+    if birthday:
+        return "birthday", "Alles Gute zum Geburtstag!"
+    if day.month == 12 and 24 <= day.day <= 26:
+        return "christmas", "Frohe Weihnachten!"
+    if (day - easter_sunday(day.year)).days in (0, 1):
+        return "easter", "Frohe Ostern!"
+    return None
 
 
 @lru_cache(maxsize=32)
@@ -122,86 +190,56 @@ def piece(kind):
         for x in (34, 54):
             d.line((x, 43, x, 91), INK, 10)
         oval((72, 54, 83, 65), INK)
+    elif kind in ("fox", "rabbit", "owl"):
+        if kind == "rabbit":
+            for x in (34, 78):
+                oval((x-14, 4, x+14, 67), CREAM)
+                d.ellipse((x-5, 15, x+5, 54), PINK)
+            oval((12, 39, 100, 105), CREAM)
+        elif kind == "fox":
+            poly([(12, 9), (42, 30), (69, 30), (100, 9), (96, 46),
+                  (106, 71), (56, 103), (6, 71), (16, 46)], "#FF7920")
+            poly([(9, 68), (30, 72), (56, 85), (82, 72), (103, 68), (56, 103)], CREAM)
+        else:
+            poly([(12, 12), (43, 24), (69, 24), (100, 12), (98, 70), (87, 94),
+                  (56, 105), (25, 94), (14, 70)], "#B47548")
+            for x in (36, 76):
+                oval((x-22, 32, x+22, 78), CREAM, 4)
+            poly([(47, 74), (56, 87), (65, 74)], GOLD)
+        for x in (36, 76):
+            y = 55 if kind == "owl" else 61
+            oval((x-7, y-7, x+7, y+7), INK)
+        if kind != "owl":
+            oval((48, 73, 64, 86), INK)
+    elif kind == "duck":
+        poly([(36, 42), (5, 45), (24, 58), (40, 55)], "#FF7820")
+        oval((19, 9, 74, 65), GOLD)
+        oval((31, 26, 42, 37), INK)
+        poly([(30, 54), (61, 52), (80, 60), (104, 49), (97, 82), (79, 98),
+              (40, 100), (19, 87), (15, 68)], GOLD)
+        d.arc((41, 58, 84, 83), 0, 180, INK, 5)
     else:
         raise ValueError(kind)
     return im
 
 
-def scenery(plan, w, h):
-    """Layered paper landscapes. No background element is a game piece."""
-    scene = plan["scene"]
-    night = scene == 2
-    rng = random.Random(plan["seed"])
-    bg = Image.new("RGB", (w, h), ["#CDEAF2", "#FFF0C9", "#6279AC", "#FCE2CC"][scene])
-    d = ImageDraw.Draw(bg)
-    sun = int(w * rng.uniform(.18, .83))
-    y = int(h*.245)
-    r = int(min(w*.079, h*.17))
-    d.ellipse((sun-r, y-r, sun+r, y+r), CREAM if night else GOLD)
-    if night:
-        d.ellipse((sun-r//2, y-r-9, sun+r, y+r//3), "#6279AC")
-    for x, yc in [(w*.07, h*.2), (w*.45, h*.12), (w*.77, h*.28)]:
-        u = min(h/14, w/24)
-        for k, s in [(0, .6), (1, 1), (2, .65)]:
-            d.ellipse((x+(k-s)*u, yc-2*u*s, x+(k+s)*u, yc+u*.36), "#AFB9D7" if night else CREAM)
-        d.rounded_rectangle((x-u*.7, yc, x+u*2.7, yc+u*.45), u*.22, "#AFB9D7" if night else CREAM)
-    if scene in (0, 2):
-        for x, y in [(.04, .31), (.26, .13), (.52, .33), (.78, .08), (.96, .24)]:
-            x, y = int(w*x), int(h*y)
-            d.polygon([(x-w*.36, h*.72), (x, y), (x+w*.36, h*.72)], "#8AABBF" if not night else "#434C77")
-            d.polygon([(x, y), (x+w*.36, h*.72), (x+w*.09, h*.72)], "#67889F" if not night else "#303B5C")
-            v = (h*.72-y)*.34
-            d.polygon([(x, y), (x-w*.122, y+v), (x-w*.045, y+v*.78),
-                       (x, y+v*.98), (x+w*.04, y+v*.62), (x+w*.122, y+v)], CREAM)
-    for i, fill in enumerate(["#8FC1A1", "#529A85"] if not night else ["#367B7E", "#20566B"]):
-        x = (i*.9 + .09)*w
-        d.ellipse((x-w*.73, h*(.39+i*.06), x+w*.73, h*1.17), fill)
-    if scene < 2:
-        d.rectangle((0, h*.61, w, h), "#60ACCA")
-        for _ in range(32):
-            x, y = rng.randrange(w), rng.uniform(.63, .97)*h
-            d.rounded_rectangle((x, y, x+rng.uniform(.018, .075)*w, y+max(2, h//110)), 4, "#B8E5E5")
-    if scene in (0, 3):
-        for a, b, fill in [(.76, .57, CREAM), (.86, .59, "#FFD591"), (.68, .59, "#FCAC7B")]:
-            x, y, u = w*a, h*b, min(w*.04, h*.075)
-            d.rectangle((x-u, y-u, x+u, y), fill)
-            d.polygon([(x-u*1.28, y-u), (x, y-u*2.05), (x+u*1.28, y-u)], "#AD4235")
-            d.rectangle((x-u*.23, y-u*.64, x+u*.23, y), "#364E60")
-    if scene == 1:
-        x, y, u = w*.22, h*.63, min(w*.053, h*.102)
-        d.ellipse((x-u*2, y-u*.5, x+u*2, y+.21*u), "#617688")
-        d.polygon([(x-u*.68, y), (x-u*.36, y-3.85*u), (x+u*.36, y-3.85*u), (x+u*.68, y)], CREAM)
-        for dy in (1, 2.45):
-            d.rectangle((x-u*.56, y-dy*u, x+u*.56, y-dy*u+u*.61), RED)
-        d.rectangle((x-u*.48, y-u*4.28, x+u*.48, y-u*3.51), GOLD, INK, 4)
-        d.polygon([(x, y-5*u), (x-u*.7, y-u*4.25), (x+u*.7, y-u*4.25)], RED)
-        for x, y in [(w*.61, h*.71), (w*.83, h*.8)]:
-            d.polygon([(x-u, y), (x+u, y), (x+u*.6, y+u*.4), (x-u*.6, y+u*.4)], "#8C4334")
-            d.polygon([(x-u, y-u*.1), (x, y-u*1.78), (x, y-u*.1)], CREAM)
-            d.polygon([(x+u*.09, y-u*.1), (x+u*.09, y-u*1.55), (x+u*.91, y-u*.1)], "#FF9F5D")
-    for i in range(2):
-        x = w*i
-        d.ellipse((x-w*.62, h*(.72+.12*i), x+w*.62, h*1.54), ("#BED471", "#85B757")[i] if not night else ("#4B9687", "#30827E")[i])
-    for a in [.035, .12, .195, .31, .75, .91, .977]:
-        x, y = w*a, h*(.80 if a < .4 else .946)
-        u = min(h, w*.8)*rng.uniform(.13, .32)
-        d.rectangle((x-.033*u, y-u*.39, x+.033*u, y), "#634E3A")
-        for i in range(3):
-            r = (.3-i*.045)*u
-            v = y-(.16+i*.23)*u
-            d.polygon([(x-r, v), (x+r, v), (x, v-u*.49)], ["#125554", "#147166", "#24907C"][i])
-    return bg
+@lru_cache(maxsize=32)
+def outlined(kind):
+    """Only halo the silhouette, leaving the landscape visible between shapes."""
+    sprite = ImageOps.expand(piece(kind), 4)
+    border = Image.new("RGBA", sprite.size, CREAM)
+    border.putalpha(sprite.getchannel("A").filter(ImageFilter.MaxFilter(9)))
+    return Image.alpha_composite(border, sprite)
 
 
-def field(plan, width, height):
+def field(plan, width, height, winter=False):
     scale = 2 if width*height < 570000 else 1
     w, h = width*scale, height*scale
-    img = scenery(plan, w, h)
-    d = ImageDraw.Draw(img)
-    size = int(min(w/plan["cols"], h/plan["rows"])*.8)
+    img = landscapes.scenery(plan, w, h, LANDMARKS[plan["scene"]], winter)
+    # Jittered cell centres are at least 0.84 cells apart.
+    size = int(min(w/plan["cols"], h/plan["rows"])*.84)
     for kind, fx, fy in plan["positions"]:
-        x, y = int(w*fx)-size//2, int(h*fy)-size//2
-        d.ellipse((x-1, y-1, x+size+1, y+size+1), CREAM, INK, max(2, size//42))
-        sprite = piece(kind).resize((size, size), Image.Resampling.LANCZOS)
+        x, y = round(w*fx)-size//2, round(h*fy)-size//2
+        sprite = outlined(kind).resize((size, size), Image.Resampling.LANCZOS)
         img.paste(sprite, (x, y), sprite)
     return img.resize((width, height), Image.Resampling.LANCZOS)

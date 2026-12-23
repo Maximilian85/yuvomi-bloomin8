@@ -203,9 +203,11 @@ def extras(local, s):
     }
     jobs = {key: POOL.submit(_read, key, path, local)
             for key, path in routes.items() if s[settings.CARDS[key]]}
-    if s["showCalendar"] and s["showTomorrow"]:
-        tomorrow = local + timedelta(days=1)
-        jobs["tomorrow"] = POOL.submit(_read, "tomorrow", "/calendar"+day_query(tomorrow), tomorrow)
+    if s["showCalendar"]:
+        days = 2 if s["smartCalendar"] else int(s["showTomorrow"])
+        for offset, key in enumerate(("tomorrow", "dayAfter")[:days], start=1):
+            target = local + timedelta(days=offset)
+            jobs[key] = POOL.submit(_read, key, "/calendar"+day_query(target), target)
     if s["showPhoto"] or s["mode"] != "dashboard":
         jobs["photo"] = POOL.submit(_photo, local, s)
     return jobs

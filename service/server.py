@@ -14,7 +14,7 @@ import dashboard_settings
 import session_api
 import yuvomi_client
 from yuvomi_client import events_for_day
-from daily_dashboard import render as render_daily_dashboard
+from daily_dashboard import full_photo, render as render_daily_dashboard
 
 ADMIN_TOKEN = os.getenv("EINK_SETTINGS_TOKEN", "")
 TOKEN = os.getenv("EINK_PULL_TOKEN", "")
@@ -76,8 +76,14 @@ def render_image(now=None, config=None, preview=False, hints=None):
         if not preview:
             with _lock:
                 _status["warnings"] = warnings
-        return render_daily_dashboard(local, events, error, s, extras=data, errors=errors,
-                                      battery=status()["battery"], preview=preview, hints=hints)
+        game_visible = s["showGame"] and not ("photo" in data and full_photo(local, s))
+        previous = dashboard_settings.recent_game(local.date()) if game_visible and s["gameYesterday"] else None
+        image = render_daily_dashboard(local, events, error, s, extras=data, errors=errors,
+                                       battery=status()["battery"], preview=preview, hints=hints,
+                                       previous_level=previous)
+        if game_visible and not preview:
+            dashboard_settings.recent_game(local.date(), s["gameLevel"])
+        return image
     finally:
         _renders.release()
 

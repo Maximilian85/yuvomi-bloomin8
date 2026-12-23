@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from threading import RLock
 
@@ -42,7 +43,8 @@ DEFAULTS = {
     **{k: v[0] for k, v in OPTIONS.items()},
     **{k: False for k in CARDS.values()},
     "showCalendar": True, "showClock": True, "showAllDay": True, "showTomorrow": False,
-    "gameAction": True,
+    "smartCalendar": False, "whiteBackground": False,
+    "gameAction": True, "gameYesterday": True, "gameOccasions": True,
     "calendarLimit": 5, "imageQuality": 90, "showBattery": True,
     "intervalMinutes": INTERVAL, "nightEnabled": START != END,
     "nightStart": START, "nightEnd": END,
@@ -52,7 +54,7 @@ DEFAULTS = {
 }
 
 
-def layout(s):
+def layout(s, calendar_rows=None):
     """Minimum heights make a non-fitting design a visible validation error."""
     cards = [key for key in s["widgetOrder"] if s[CARDS[key]]]
     if not cards:
@@ -78,6 +80,14 @@ def layout(s):
         columns = min(choices, key=lambda pair: max(cost(c) for c in pair))
     if max(map(cost, columns)) > room:
         raise ValueError("Zu wenig Platz. Einen Inhalt ausschalten oder weniger Termine wählen.")
+    # Validate the busiest day and keep the columns stable. Only redistribute
+    # vertical space once we know what will actually be printed.
+    if calendar_rows is not None and "calendar" in cards:
+        rows = max(1, min(calendar_rows, s["calendarLimit"]))
+        minimum["calendar"] = 118 + 79*rows
+        weight["calendar"] = 1 + .6*rows
+        if "routine" in cards and landscape:
+            weight["routine"] = 1.5 if rows >= 3 else 3
     width = (w - 2*pad - (len(columns)-1)*gap) // len(columns)
     boxes = {}
     for i, column in enumerate(columns):
@@ -87,6 +97,8 @@ def layout(s):
         for key in column:
             x = pad + i*(width+gap)
             height = minimum[key] + round(space * weight.get(key, 1) / total)
+            if key == column[-1]:
+                height = h - pad - y
             boxes[key] = (x, y, x + width, y + height)
             y += height + gap
     return (w, h), boxes
@@ -96,6 +108,8 @@ def validate(data):
     if not isinstance(data, dict) or set(data) - set(DEFAULTS):
         raise ValueError("Unbekannte Einstellung.")
     result = {**DEFAULTS, **data}
+    if "smartCalendar" not in data and result["template"] == "kids":
+        result["smartCalendar"] = True
     for key, value in result.items():
         if type(value) is not type(DEFAULTS[key]):
             raise ValueError(key)
@@ -153,6 +167,34 @@ def write_private(path, value):
 
 class Conflict(Exception):
     pass
+
+
+def recent_game(day, level=None):
+    """Keep only the last two local dates and their difficulty levels.
+
+    Preview requests are read-only. An unavailable history must never prevent
+    the frame from receiving an image.
+    """
+    path = PATH.with_name("game-days.json")
+    yesterday = (day-timedelta(days=1)).isoformat()
+    with LOCK:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            data = {}
+        previous = data.get(yesterday) if isinstance(data, dict) else None
+        if previous not in OPTIONS["gameLevel"]:
+            previous = None
+        if level is not None:
+            current = {day.isoformat(): level}
+            if previous:
+                current[yesterday] = previous
+            if data != current:
+                try:
+                    write_private(path, json.dumps(current))
+                except OSError:
+                    pass
+        return previous
 
 
 def save(data, expected=None):

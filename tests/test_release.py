@@ -270,17 +270,18 @@ class Layout(unittest.TestCase):
                 self.assertGreater(plan["count"], 0)
                 cells = {(int(x*plan["cols"]), int(y*plan["rows"])) for _, x, y in plan["positions"]}
                 self.assertEqual(len(cells), len(plan["positions"]))
-        self.assertEqual(len(seen), 12)
+        self.assertEqual(seen, set(discovery.PLURAL))
+        self.assertEqual(len(seen), 16)
 
     def test_tomorrow_uses_only_spare_rows(self):
         now = datetime.now(server.TZ)
         s = cfg.validate({"showTomorrow": True, "calendarLimit": 3, "showAllDay": False})
-        today, tomorrow = board.agenda(EVENTS[:2], [{"title": "All day", "all_day": True}]+EVENTS, now, s)
-        self.assertEqual(today, EVENTS[:2])
-        self.assertEqual(tomorrow, EVENTS[:1])
-        self.assertEqual(board.agenda(EVENTS, EVENTS, now, s)[1], [])
-        self.assertEqual(board.agenda([], EVENTS, now, cfg.DEFAULTS)[1], [])
-        self.assertEqual(board.agenda([], EVENTS, now, s)[1], EVENTS[:3])
+        extra = {"tomorrow": [{"title": "All day", "all_day": True}]+EVENTS}
+        self.assertEqual(board.agenda(EVENTS[:2], extra, now, s),
+                         [(0, EVENTS[:2], 0), (1, EVENTS[:1], 4)])
+        self.assertEqual(board.agenda(EVENTS, extra, now, s), [(0, EVENTS[:3], 2)])
+        self.assertEqual(board.agenda([], extra, now, cfg.DEFAULTS), [(0, [], 0)])
+        self.assertEqual(board.agenda([], extra, now, s)[1], (1, EVENTS[:3], 2))
 
     def test_solution_stays_local_to_preview(self):
         now = datetime(2026, 12, 22, 7, 45, tzinfo=server.TZ)

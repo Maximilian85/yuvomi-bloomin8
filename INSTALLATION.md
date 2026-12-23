@@ -33,6 +33,12 @@ Persönliche Daten im LAN schützen. Den Yuvomi-Token unter einem passenden Kont
 
 Die Auswahl für ein Tagesfoto wird nur im Arbeitsspeicher gehalten. Nach einem Neustart kann Yuvomi ein anderes Bild liefern. Der Wechsel zwischen Dashboard und Foto richtet sich nach lokalen Zeitfenstern ab Mitternacht. Für einen regelmäßigen Wechsel ein Vielfaches des Abrufabstands einstellen. Kalender und Zusatzdaten werden bis zu einer Minute zwischengespeichert.
 
+## Kalender und Tagesrätsel
+
+Bei aktivierter Automatik fragt der Relay die drei lokalen Kalendertage parallel über die vorhandene Yuvomi-Verbindung ab. Bei einem Fehler an einem Folgetag bleibt die übrige Ansicht erhalten. Die Vorschau benennt die betroffene Quelle. Mehrtägige Termine werden anhand ihrer ID und ihres Beginns beziehungsweise ihrer Wiederholungskennung nur einmal angezeigt.
+
+Die Datei `game-days.json` neben den Einstellungen enthält höchstens zwei lokale Datumswerte und die zuletzt ausgelieferte Spielstufe je Tag. Eine Vorschau oder ein Vollbildfoto ändert sie nicht. Fehlt ein Eintrag für gestern, berechnet der Relay das gestrige Rätsel mit der aktuellen Spielstufe. Bei einem Stufenwechsel kann die Vortagslösung dann abweichen. Beide Zusatzanzeigen lassen sich unter **Kinder → Suche des Tages** abschalten.
+
 ## Tests
 
 Python 3.12, DejaVu Sans und Noto Color Emoji installieren. In einem lokalen virtuellen Python-Umfeld im Projektordner ausführen.

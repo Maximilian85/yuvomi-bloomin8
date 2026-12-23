@@ -1,5 +1,12 @@
 # BLOOMIN8 einrichten oder aktualisieren
 
+## Kurzupdate von 2.0 auf 2.1
+
+1. Das Datenvolume sichern. In Arcane den **bestehenden** Git-Stack aktualisieren, das Image neu bauen und den Container neu erstellen. Die bisherigen Variablen, das Volume, die Caddy-Regeln und die Bindung des Rahmens bleiben erhalten.
+2. Sobald `/health` erfolgreich antwortet, das [Modul](https://github.com/Maximilian85/yuvomi-bloomin8/tree/main/modules/yuvomi-bloomin8) in Yuvomi ersetzen, **2.1.0** aktivieren und die Seite neu laden.
+3. Die gespeicherte Kinderansicht erhält die automatische Kalenderansicht direkt. Die Vorlage muss dafür nicht erneut ausgewählt werden. Bestehende andere Vorlagen behalten ihre bisherige Tagesauswahl. Bei Bedarf unter **Inhalte → Kalender** die Automatik ändern oder unter **Layout** den weißen Hintergrund einschalten.
+4. Die Vorschau prüfen. Geänderte Einstellungen mit **Für Rahmen speichern** bestätigen. Der nächste Abruf außerhalb der Nachtpause übernimmt das Bild.
+
 ## 1. Bestehende Installation sichern
 
 Für das Update den vorhandenen Stack und seinen Projektnamen beibehalten. Das Volume `dashboard-settings` sichern, den bisher verwendeten Git-Stand sowie die Umgebungsvariablen privat festhalten. Einen zweiten Relay auf Port 8088 braucht es nicht. Der Rahmen behält seine funktionierende Upstream-Adresse, das Abrufprotokoll und seinen Token.

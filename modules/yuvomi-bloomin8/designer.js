@@ -141,7 +141,8 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
         large.replaceChildren(img.cloneNode());
         hint = hints.solution || [];
         valid = true;
-        const errors = (hints.warnings || []).map(k => k === 'tomorrow' ? 'Morgen' : cards[k]?.[1] || k);
+        const days = { tomorrow: 'Morgen', dayAfter: 'Übermorgen' };
+        const errors = (hints.warnings || []).map(k => days[k] || cards[k]?.[1] || k);
         caption.textContent = errors.length ? 'Bitte Zugriff prüfen · ' + errors.join(', ') :
           changed ? 'Entwurf mit aktuellen Daten. Noch nicht am Rahmen aktiv.' :
           'Aktuelle Berechnung für den Rahmen. Das Display aktualisiert sich beim Abruf.';
@@ -170,8 +171,8 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
     try {
       const result = await call('settings', { signal: controller.signal });
       if (stopped()) return;
-      if (!result.settings || !result.csrf || !result.device || !result.revision) {
-        throw new Error('Das Relay benötigt ein Update auf Version 2.');
+      if (result.settings?.smartCalendar === undefined || !result.csrf || !result.device || !result.revision) {
+        throw new Error('Bitte zuerst den Relay auf Version 2.1 aktualisieren und die Seite neu laden.');
       }
       server = result;
       state = rendererSettings(result.settings);
@@ -284,7 +285,7 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
       swatch.style.background = 'linear-gradient(130deg,' + a + ' 50%,' + b + ' 50%)';
       colors.append(pressed(swatch, id === state.theme));
     }
-    design.append(colors, name);
+    design.append(colors, name, control('whiteBackground', 'Weißer Hintergrund'));
     design.append(control('mode', 'Anzeige', { dashboard: 'Dashboard', photo: 'Foto im Vollbild', alternate: 'Im Wechsel' }, true));
     if (state.mode === 'alternate') design.append(control('rotationMinutes', 'Wechsel nach Minuten', [5, 1440]));
     if (includesPhoto(state)) photoControls();
@@ -376,10 +377,15 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
       if (selected === id && state[key]) {
         const more = el('div', 'b8-more');
         if (id === 'calendar') {
-          more.append(control('calendarLimit', 'Termine', [1, 5]),
+          more.append(control('calendarLimit', 'Termine insgesamt', [1, 5]),
             control('calendarFontScale', 'Schrift', { compact: 'Kompakt', normal: 'Normal', large: 'Groß' }),
             control('showAllDay', 'Ganztägige Termine'),
-            control('showTomorrow', 'Bei Platz auch morgen'));
+            control('smartCalendar', 'Automatisch bis übermorgen', undefined, true));
+          if (state.smartCalendar) {
+            more.append(el('p', 'b8-muted', 'Freie Zeilen zeigen die nächsten Tage. Ab 18 Uhr steht morgen im Fokus. Noch anstehende Termine von heute behalten ihren Platz.'));
+          } else {
+            more.append(control('showTomorrow', 'Bei Platz auch morgen'));
+          }
         } else if (id === 'notes') {
           more.append(control('note', 'Notiz · bis 120 Zeichen'));
         } else if (id === 'weather') {
@@ -400,12 +406,15 @@ export function mountDesigner(container, { signal, sheet, user } = {}) {
     }
   }
   function children() {
-    const game = section('Suche des Tages', 'Zählt im Landschaftsbild alle Symbole, die oben zu sehen sind. Das Beispiel zählt nicht mit. Die Lösung bleibt im Modul.');
+    const game = section('Suche des Tages', 'Zählt nur die Figuren in der Landschaft. Die heutigen Treffer zeigt „Lösung zeigen“ im Modul. Das Bild wechselt täglich.');
     game.append(control('showGame', 'Suchspiel', undefined, true));
     if (state.showGame) game.append(control('gameLevel', 'Stufe', {
       easy: 'Leicht · 7 Bilder', normal: 'Mittel · 15 Bilder', hard: 'Knifflig · 30 Bilder'
     }));
-    if (state.showGame) game.append(control('gameAction', 'Mitmachidee zum Zählen'));
+    if (state.showGame) game.append(control('gameAction', 'Mitmachidee zum Zählen'),
+      control('gameYesterday', 'Lösung von gestern'),
+      control('gameOccasions', 'Festtagsbilder'),
+      el('p', 'b8-muted', 'Kleine Überraschungen zu Weihnachten, Ostern und an Geburtstagen aus dem eingeblendeten Kalender oder Geburtstagsbereich.'));
     const routine = section('Mein Tag', 'Die Reihenfolge der ausgewählten Bilder bestimmt den Ablauf.');
     routine.append(control('kidsRoutine', 'Bilderfolge', undefined, true));
     if (state.kidsRoutine) {

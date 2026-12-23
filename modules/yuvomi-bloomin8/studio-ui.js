@@ -66,7 +66,7 @@ export function pressed(b, active) {
 // A schematic draft is useful before the Caddy route has been configured.
 export function sketch(s) {
   const preview = el('div', 'b8-sketch');
-  preview.style.backgroundColor = themes[s.theme]?.[1] || '#eee';
+  preview.style.backgroundColor = s.whiteBackground ? '#fff' : themes[s.theme]?.[1] || '#eee';
   preview.append(el('strong', '', 'Beispielansicht'));
   for (const id of s.widgetOrder) {
     const [field, title, symbol] = cards[id];
